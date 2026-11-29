@@ -183,6 +183,18 @@ jobs:
           assert isinstance(pinduoduo, dict)
           assert 'api.pinduoduo.com' in pinduoduo['http']['mitm']
           assert pinduoduo['script-providers']['pinduoduo-homepage-cleanup']['url'].startswith('https://cdn.jsdelivr.net/')
+
+          passkey = yaml.safe_load(Path('stash/overrides/passkey-direct.stoverride').read_text(encoding='utf-8'))
+          expected_passkey = [
+              'DOMAIN,cable.auth.com,DIRECT',
+              'DOMAIN,app-site-association.cdn-apple.com,DIRECT',
+              'DOMAIN,app-site-association.networking.apple,DIRECT',
+              'DOMAIN,cable.ua5v.com,DIRECT',
+          ]
+          assert passkey['rules'] == expected_passkey
+          for rule in expected_passkey:
+              assert rule in stash['rules'], f'passkey rule missing from Stash config: {rule}'
+          assert stash['rules'].index('DOMAIN,cable.auth.com,DIRECT') < stash['rules'].index('RULE-SET,Cats-Team-AdRules,REJECT')
           print('PASS: Stash, Stash override, and Stelliberty YAML parse and rule ordering')
           PY
 

@@ -23,10 +23,11 @@ class CountryGroupsTests(unittest.TestCase):
         result, unclassified = generator.build_profile(TEMPLATE, nodes)
         groups = {g["name"]: g for g in result["proxy-groups"]}
         self.assertEqual(unclassified, 1)
-        self.assertEqual({"Hong Kong", "Japan", "United States", "Country DE - Germany"} & groups.keys(),
-                         {"Hong Kong", "Japan", "United States", "Country DE - Germany"})
-        self.assertFalse({"Taiwan", "Singapore", "Country KR - South Korea"} & groups.keys())
-        for group, node in [("Country DE - Germany", nodes[0]), ("Japan", nodes[1]),
+        self.assertEqual({"Hong Kong", "Japan", "United States", "Germany"} & groups.keys(),
+                         {"Hong Kong", "Japan", "United States", "Germany"})
+        self.assertFalse({"Taiwan", "Singapore", "Country KR - South Korea",
+                          "United Kingdom", "Canada"} & groups.keys())
+        for group, node in [("Germany", nodes[0]), ("Japan", nodes[1]),
                             ("United States", nodes[2]), ("Hong Kong", nodes[4])]:
             self.assertEqual(groups[group]["use"], ["SubStore"])
             self.assertTrue(re.fullmatch(groups[group]["filter"], node))
@@ -34,7 +35,7 @@ class CountryGroupsTests(unittest.TestCase):
         for name in generator.SELECT_GROUPS:
             choices = groups[name]["proxies"]
             self.assertNotIn("Taiwan", choices)
-            self.assertIn("Country DE - Germany", choices)
+            self.assertIn("Germany", choices)
             self.assertIn("Japan", choices)
         self.assertEqual(result["rules"], TEMPLATE["rules"])
         self.assertEqual(result["dns"], TEMPLATE["dns"])

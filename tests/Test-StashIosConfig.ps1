@@ -59,14 +59,32 @@ if ($tailscalePosition -lt 0 -or $privatePosition -lt 0 -or $adPosition -lt 0 -o
     throw 'Stash rules must order Tailscale, private networks, ads, then final routing'
 }
 
-$expectedGroups = @('Proxy', 'Tailscale', 'Spotify', 'Telegram', 'OpenAI', 'GitHub', 'Microsoft', 'Google', 'YouTube', 'TikTok', 'Auto', 'Hong Kong', 'Taiwan', 'Japan', 'Singapore', 'United States')
+# Passkey cross-device authentication (iPhone passkey used to sign in on
+# Windows) must reach the Apple/Google relays directly and stay ahead of
+# ad-block rules, which otherwise could swallow the caBLE handshake.
+$passkeyRules = @(
+    'DOMAIN,cable.auth.com,DIRECT',
+    'DOMAIN,app-site-association.cdn-apple.com,DIRECT',
+    'DOMAIN,app-site-association.networking.apple,DIRECT',
+    'DOMAIN,cable.ua5v.com,DIRECT'
+)
+foreach ($rule in $passkeyRules) {
+    Assert-Match "(?m)^\s+- $([regex]::Escape($rule))\s*$" "Stash missing passkey direct rule: $rule"
+}
+$passkeyPosition = $config.IndexOf('  - DOMAIN,cable.auth.com,DIRECT')
+if ($passkeyPosition -lt 0 -or $passkeyPosition -gt $adPosition) {
+    throw 'Stash passkey direct rules must precede ad-block rules'
+}
+
+$expectedGroups = @('Proxy', 'Tailscale', 'Spotify', 'Telegram', 'OpenAI', 'GitHub', 'Microsoft', 'Google', 'YouTube', 'TikTok', 'Auto', 'Hong Kong', 'Taiwan', 'Japan', 'Singapore', 'United States', 'United Kingdom', 'Germany', 'Canada')
 foreach ($group in $expectedGroups) {
     Assert-Match "(?m)^\s+- name: $([regex]::Escape($group))\s*$" "Stash missing proxy group: $group"
 }
-foreach ($group in @('Hong Kong', 'Taiwan', 'Japan', 'Singapore', 'United States')) {
+foreach ($group in @('Hong Kong', 'Taiwan', 'Japan', 'Singapore', 'United States', 'United Kingdom', 'Germany', 'Canada')) {
     $block = [regex]::Match($config, "(?ms)^\s{2}- name: $([regex]::Escape($group))\s*\r?\n.*?(?=^\s{2}- name:|^rule-providers:)").Value
     if ($block -notmatch '(?ms)^\s{4}use:\s*\r?\n\s{6}- SubStore\s*$') { throw "Stash $group must reference the SubStore provider explicitly" }
     if ($block -notmatch '\(\?!Tailscale\(\?:-Node\)\?\$\)') { throw "Stash $group must exclude the Tailscale node from ordinary proxy selection" }
+    if ($block -notmatch '(?ms)^\s{4}type: select\s*$') { throw "Stash $group must be a manual select group" }
 }
 # Top level stays group-only: Proxy offers Auto/DIRECT/country groups and never
 # expands individual subscription nodes (nodes live inside country groups).

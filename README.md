@@ -42,9 +42,9 @@ Loon 配置使用对应 Raw 链接导入，导入后需在本地添加节点订�
 
 两端均启用 IPv6 和系统 DNS，禁用 STUN 以减少直连 IP 泄漏，并在策略切换时重建现有连接。Tailscale 的 `100.64.0.0/10`、`fd7a:115c:a1e0::/48`、`*.ts.net` 与 `*.tailscale.com` 优先直连。iOS 继续绕过代理和 TUN；macOS 还将 `100.100.100.100/32` 加入 `skip-proxy`，但不放入 `bypass-tun`，避免与 Tailscale 路由冲突。
 
-香港、台湾、日本、新加坡、美国是五个固定地区自动测速组，每 600 秒检测一次。全球和地区节点筛选都会排除订阅状态节点，包括“剩余流量、套餐到期、有效期、已用、重置”以及对应英文名称，防止信息节点进入策略组。
+香港、台湾、日本、新加坡、美国、英国、德国、加拿大是八个地区手动选择组，节点由 `filter` 从订阅里筛出，默认落在列表第一个节点；只有 `Auto` 组做自动测速（1800 秒一次）。全球和地区节点筛选都会排除订阅状态节点，包括“剩余流量、套餐到期、有效期、已用、重置”以及对应英文名称，防止信息节点进入策略组。
 
-顶层策略顺序为 Proxy、各应用组、Auto 和五个地区组。Proxy 默认使用 Auto，也可切换地区、DIRECT 或单个订阅节点；应用组可选择 Proxy、DIRECT 和地区组。策略组均带图标；macOS 额外使用独立 Zed 策略处理 `zed.dev` 桌面服务。Microsoft 中国区服务优先直连，需代理的服务进入对应策略；macOS 的 Steam 中国区下载/CDN 也优先直连；Apple（含 iCloud）服务与 Zed 桌面服务整体直连，不设策略组，保证两端同步链路最短。Microsoft 中国区列表由 `domain-list-community` 中递归解析出的 `@cn` 条目生成，并置于 Microsoft 宽规则之前。
+顶层策略顺序为 Proxy、各应用组、Auto 和八个地区组。Proxy 默认使用 Auto，也可切换地区或 DIRECT；应用组可直接选择 Auto、DIRECT 和地区组。策略组均带图标；macOS 额外使用独立 Zed 策略处理 `zed.dev` 桌面服务。Microsoft 中国区服务优先直连，需代理的服务进入对应策略；macOS 的 Steam 中国区下载/CDN 也优先直连；Apple（含 iCloud）服务与 Zed 桌面服务整体直连，不设策略组，保证两端同步链路最短。Microsoft 中国区列表由 `domain-list-community` 中递归解析出的 `@cn` 条目生成，并置于 Microsoft 宽规则之前。
 
 ### iOS 配置
 
@@ -60,13 +60,25 @@ Stash 版要求 iOS 客户端 3.4 或更高版本，使用名为 `Tailscale` 的
 
 Sub-Store 由 Stash 自带（配置页「创建/工具」菜单里的 Sub-Store 条目）。`stash-ios.yaml` 只保留两处引用：`subscribe-url` 与 `SubStore` 远程代理集，都指向 `http://sub.store/download/ios?target=Stash`；**不再声明 `hosts`、`http.mitm`、`http.script` 与 `script-providers`**——自定义宿主映射会把来自带的 `sub.store` 挡到 `127.0.0.1`，前端只会报 `code: 0 Network Error` 并索要后端地址。若自带条目尚未安装，先在「配置 → 创建/工具」里安装 Sub-Store。
 
-导入 `stash-ios.yaml` 后，先启用 Stash 并用 Safari 打开 `https://sub.store`，在本机 Sub-Store 中创建名称严格为 `ios` 的订阅，再把私人机场地址保存在这个订阅中。主配置已内置 `SubStore` 远程代理集，每 24 小时读取 `http://sub.store/download/ios?target=Stash`，并通过 `subscribe-url` 读取同一地址的流量/到期响应头；使用与 Stash 协议及字段最匹配的输出。不要把机场地址填到“通用 → 订阅链接”，也不要把它提交到仓库。首次创建后在“远程代理集”中手动刷新一次 `SubStore`，五个地区组就会自动纳入节点；`Proxy` 只列 `Auto`、`DIRECT` 与五个国家组（要挑单个节点进入对应国家组），`Auto` 则对所有订阅节点做自动测速；两者都不包含 `Tailscale`，避免没有 exit node 时把普通公网流量送入 Tailnet。Tailscale 由独立策略组和 Tailnet 规则使用。其他 Clash 系客户端可单独读取 `http://sub.store/download/ios?target=ClashMeta`，两者仍使用同一个 `ios` 订阅数据。
+导入 `stash-ios.yaml` 后，先启用 Stash 并用 Safari 打开 `https://sub.store`，在本机 Sub-Store 中创建名称严格为 `ios` 的订阅，再把私人机场地址保存在这个订阅中。主配置已内置 `SubStore` 远程代理集，每 24 小时读取 `http://sub.store/download/ios?target=Stash`，并通过 `subscribe-url` 读取同一地址的流量/到期响应头；使用与 Stash 协议及字段最匹配的输出。不要把机场地址填到“通用 → 订阅链接”，也不要把它提交到仓库。首次创建后在“远程代理集”中手动刷新一次 `SubStore`，八个地区组就会自动纳入节点；`Proxy` 只列 `Auto`、`DIRECT` 与八个国家组（要挑单个节点进入对应国家组），`Auto` 则对所有订阅节点做自动测速；两者都不包含 `Tailscale`，避免没有 exit node 时把普通公网流量送入 Tailnet。Tailscale 由独立策略组和 Tailnet 规则使用。其他 Clash 系客户端可单独读取 `http://sub.store/download/ios?target=ClashMeta`，两者仍使用同一个 `ios` 订阅数据。
 
 如果使用名称同为 `ios` 的组合订阅，添加并启用下面的覆写。它只把 `SubStore.url` 和 `subscribe-url` 同步切换到 `http://sub.store/download/collection/ios?target=Stash`，保留策略组、缓存路径和健康检查。单条订阅与组合订阅的下载接口不同，仅把组合订阅命名为 `ios` 不会自动切换。组合流量信息需要在 Sub-Store 中另行设置合并处理，主配置不能自行合并多个机场的流量/到期信息；详见 [Sub-Store 组合订阅文档](https://sub-store-org.github.io/doc/subscription/collection)。
 
 ```text
 https://raw.githubusercontent.com/darkings/lat3ncy-proxy-configs/main/stash/overrides/substore-ios-collection.stoverride
 ```
+
+### 通行密钥跨设备认证
+
+主配置已在广告规则之前直连 `cable.auth.com`、`app-site-association.cdn-apple.com`、`app-site-association.networking.apple` 和 `cable.ua5v.com`。`cable.auth.com` 是 iPhone 跨设备通行密钥认证的关键中继域名，`app-site-association.*` 是注册和使用通行密钥时可能访问的 Apple 关联域名，`cable.ua5v.com` 是 Android 中继；四条规则提前直连，避免被广告规则误拦截或经代理转发导致 caBLE 扫码超时。主配置没有声明 MitM，这些连接不会被 HTTPS 解密。
+
+本仓库的 `stash-ios.yaml` 已包含这四条规则，使用上面的 Raw 链接时无需再启用下面的覆写。换用其他 Stash 配置，或希望把这组放行单独做成可开关的覆写时，可以启用 `stash/overrides/passkey-direct.stoverride`；覆写中的 `rules` 会插到原规则列表前面，订阅更新后仍然保留：
+
+```text
+https://raw.githubusercontent.com/darkings/lat3ncy-proxy-configs/main/stash/overrides/passkey-direct.stoverride
+```
+
+启用覆写后保持首页为「规则模式」，重新加载配置并重新扫码；可在「连接」记录中搜索 `cable.auth.com`，确认它命中 `DIRECT`。
 
 ### 按订阅节点生成非空国家组（可选）
 

@@ -19,7 +19,8 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 TEMPLATE = ROOT / "stash-ios.yaml"
 OUTPUT = ROOT / ".local" / "stash-ios-countries.yaml"
-OLD_REGIONS = ("Hong Kong", "Taiwan", "Japan", "Singapore", "United States")
+OLD_REGIONS = ("Hong Kong", "Taiwan", "Japan", "Singapore", "United States",
+               "United Kingdom", "Germany", "Canada")
 SELECT_GROUPS = ("Proxy", "Spotify", "Telegram", "OpenAI", "GitHub", "Microsoft", "Google", "YouTube", "TikTok")
 # Subscription-status placeholders ("剩余流量 3G", "套餐到期 …") must never be
 # treated as usable nodes. The template no longer carries this filter (Proxy now
@@ -138,18 +139,16 @@ def build_profile(template: dict, names: list[str], collection: bool = False) ->
     country_groups = []
     for code in sorted(grouped):
         label = COUNTRIES.get(code, (f"Country {code}", ()))[0]
-        # Preserve the original five names so their UI selections survive.
+        # Preserve the original region names so their UI selections survive.
         display = label if label in OLD_REGIONS else f"Country {code} - {label}"
         country_groups.append({
             "name": display,
-            "type": "url-test",
+            "type": "select",
             "use": ["SubStore"],
             # Exact names avoid accidentally including other countries after a
             # subscription renames or adds nodes. Refresh the whole profile
             # when nodes change; refreshing the provider alone cannot add groups.
             "filter": "^(?:" + "|".join(escape_filter(n) for n in grouped[code]) + ")$",
-            "interval": 1800,
-            "lazy": True,
         })
     new_names = [group["name"] for group in country_groups]
     if len(set(new_names)) != len(new_names) or set(names) & (set(original) | set(new_names)):

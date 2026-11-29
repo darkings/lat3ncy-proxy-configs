@@ -35,6 +35,10 @@ $directStashUrl = 'https://cdn.jsdelivr.net/gh/darkings/lat3ncy-proxy-configs@ma
 if ($readme -notmatch [regex]::Escape($directStashUrl)) { throw 'Missing direct Stash jsDelivr URL' }
 $directStashCodeBlock = '(?m)^```text\r?\n{0}\r?\n```\s*$' -f [regex]::Escape($directStashUrl)
 if ($readme -notmatch $directStashCodeBlock) { throw 'Direct Stash URL must use its own text code block' }
+$passkeyOverrideUrl = "$base" + 'stash/overrides/passkey-direct.stoverride'
+if ($readme -notmatch [regex]::Escape($passkeyOverrideUrl)) { throw 'Missing passkey override URL' }
+$passkeyCodeBlock = '(?m)^```text\r?\n{0}\r?\n```\s*$' -f [regex]::Escape($passkeyOverrideUrl)
+if ($readme -notmatch $passkeyCodeBlock) { throw 'Passkey override URL must use its own text code block' }
 if ($readme -match 'ponyo\.fun') {
     throw 'README must not advertise the private override host; only Loon/Stash/Stelliberty configs are listed'
 }
@@ -55,13 +59,15 @@ if ($readme -match '(?i)Quantumult|\bQX\b') { throw 'README must not advertise r
 foreach ($guidance in @(
     'Loon 配置使用对应 Raw 链接导入',
     '本地添加节点订阅',
-    '香港、台湾、日本、新加坡、美国是五个固定地区自动测速组',
+    '香港、台湾、日本、新加坡、美国、英国、德国、加拿大是八个地区手动选择组',
     '剩余流量、套餐到期',
     'MITM 证书',
     'macOS 还将 `100.100.100.100/32` 加入 `skip-proxy`',
     'Stash 版要求 iOS 客户端 3.4 或更高版本',
     '创建名称严格为 `ios` 的订阅',
     'Sub-Store 由 Stash 自带',
+    '通行密钥跨设备认证',
+    '确认它命中 `DIRECT`',
     '进入“Tailscale 认证”并完成首次登录',
     '`*.ts.net` 没有加入 `fake-ip-filter` 是有意设计',
     '不能作为普通订阅单独激活',

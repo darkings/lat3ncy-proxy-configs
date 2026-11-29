@@ -1,0 +1,7 @@
+name: Passkey 通行密钥直连
+desc: 修复 iPhone 与 Windows 跨设备密钥验证
+rules:
+  - DOMAIN,cable.auth.com,DIRECT
+  - DOMAIN,app-site-association.cdn-apple.com,DIRECT
+  - DOMAIN,app-site-association.networking.apple,DIRECT
+  - DOMAIN,cable.ua5v.com,DIRECT
