@@ -34,6 +34,7 @@ Assert-Match '(?m)^rules:\s*$' 'Stelliberty override must own routing rules'
 
 foreach ($group in @(
     'Auto', 'Hong Kong', 'Taiwan', 'Japan', 'Singapore', 'United States',
+    'United Kingdom', 'Germany', 'Canada',
     'Proxy', 'Spotify', 'Telegram',
     'OpenAI', 'GitHub', 'Microsoft',
     'Steam', 'Google', 'YouTube'
@@ -42,7 +43,7 @@ foreach ($group in @(
 }
 $subscriptionStatusFilter = '(?i)(群|邀请|返利|循环|官网|客服|网站|网址|获取|订阅|剩余|流量|套餐|到期|过期|有效期|已用|重置|机场|下次|版本|官址|备用|联系|邮箱|工单|贩卖|通知|倒卖|防止|国内|地址|频道|无法|说明|使用|提示|特别|访问|支持|教程|关注|更新|作者|加入|超时|收藏|福利|好友|失联|\b(?:USE|USED|TOTAL|EXPIRE|EXPIRED|EMAIL|PANEL|CHANNEL|AUTHOR|NOTICE|TRAFFIC|REMAINING|RESET|BANDWIDTH)\d*\b|\d{4}-\d{2}-\d{2}|\dG)'
 $excludeFilterLines = [regex]::Matches($config, "(?m)^\s{4}exclude-filter:\s*'$([regex]::Escape($subscriptionStatusFilter))'\s*$")
-if ($excludeFilterLines.Count -ne 6) {
+if ($excludeFilterLines.Count -ne 9) {
     throw 'Every Stelliberty group that expands subscription nodes must exclude status entries'
 }
 foreach ($blockedName in @('香港 剩余流量 20GB', '日本 套餐到期', 'US Remaining 50G', '新加坡 Bandwidth 100G', '客服频道', 'Airport Notice', '2026-08-01')) {
@@ -52,10 +53,12 @@ foreach ($allowedName in @('香港 01', '日本-HY2', 'United States 02')) {
     if ($allowedName -match $subscriptionStatusFilter) { throw "Subscription status filter rejected a normal node: $allowedName" }
 }
 
-foreach ($region in @('Hong Kong', 'Taiwan', 'Japan', 'Singapore', 'United States')) {
+foreach ($region in @('Hong Kong', 'Taiwan', 'Japan', 'Singapore', 'United States', 'United Kingdom', 'Germany', 'Canada')) {
     $references = [regex]::Matches($config, "(?m)^\s{6}- $([regex]::Escape($region))\s*$").Count
-    # 9 selectable groups (Proxy + 8 app groups); Auto expands nodes instead.
-    if ($references -ne 9) { throw "Every selectable group must include regional auto group: $region" }
+    # 9 selectable groups (Proxy + 8 app groups) each list every region; regions are manual groups.
+    if ($references -ne 9) { throw "Every selectable group must include the regional group: $region" }
+    $regionBlock = [regex]::Match($config, "(?ms)^\s{2}- name: $([regex]::Escape($region))\s*\r?\n.*?(?=^\s{2}- name:|^rule-providers:)").Value
+    if ($regionBlock -notmatch '(?m)^\s{4}type: select\s*$') { throw "Region group must be a manual select group: $region" }
 }
 $selectGroups = @('Proxy', 'Spotify', 'Telegram', 'OpenAI', 'GitHub', 'Microsoft', 'Steam', 'Google', 'YouTube')
 Assert-Match '(?ms)- name: Auto.*?lazy: false' 'Auto group must probe immediately on startup'
@@ -84,7 +87,8 @@ foreach ($group in $selectGroups) {
 }
 $topLevelOrder = @(
     'Proxy', 'Spotify', 'Telegram', 'OpenAI', 'GitHub', 'Microsoft', 'Steam', 'Google', 'YouTube',
-    'Auto', 'Hong Kong', 'Taiwan', 'Japan', 'Singapore', 'United States'
+    'Auto', 'Hong Kong', 'Taiwan', 'Japan', 'Singapore', 'United States',
+    'United Kingdom', 'Germany', 'Canada'
 )
 $lastTopLevelPosition = -1
 foreach ($group in $topLevelOrder) {
@@ -93,9 +97,9 @@ foreach ($group in $topLevelOrder) {
     if ($position -le $lastTopLevelPosition) { throw "Top-level proxy group is out of order: $group" }
     $lastTopLevelPosition = $position
 }
-if (([regex]::Matches($config, '(?m)^\s{4}tolerance:\s*150\s*$')).Count -ne 6) { throw 'Every automatic latency group must use 150ms tolerance' }
-if (([regex]::Matches($config, '(?m)^\s{4}expected-status:\s*204\s*$')).Count -ne 6) {
-    throw 'Every automatic latency group must require HTTP 204'
+if (([regex]::Matches($config, '(?m)^\s{4}tolerance:\s*150\s*$')).Count -ne 1) { throw 'Only Auto must use the 150ms latency tolerance' }
+if (([regex]::Matches($config, '(?m)^\s{4}expected-status:\s*204\s*$')).Count -ne 1) {
+    throw 'Only Auto must require HTTP 204'
 }
 
 $providers = @(
