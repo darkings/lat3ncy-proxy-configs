@@ -630,5 +630,65 @@ class RealPipelineIntegrationTests(BuildTestBase):
         self.assertEqual(second.fingerprint, first.fingerprint)
 
 
+class ExternalFallbackCacheTests(BuildTestBase):
+    def test_resolver_uses_verified_fallback_on_http_failure(self) -> None:
+        import kelee_assets
+
+        url = "https://github.com/NSRingo/WeatherKit/releases/download/v3.1.0/response.bundle.js"
+        payload = b"console.log('cached weatherkit');\n"
+        digest = kelee_assets.sha256_hex(payload)
+        resolver = kelee_assets.ResourceResolver(
+            BASE,
+            fetch=True,
+            fallback_cache={url: (payload, digest)},
+        )
+
+        def fail_http(_url: str) -> bytes:
+            raise kelee_assets.ResourceError("E_FETCH_FAILED", "timeout", url=_url)
+
+        resolver._fetch_http = fail_http  # type: ignore[method-assign]
+        self.assertEqual(resolver.fetch_bytes(url), payload)
+        self.assertEqual(resolver.fallback_used(), {url: digest})
+
+    def test_resolver_rejects_fallback_with_mismatched_sha256(self) -> None:
+        import kelee_assets
+
+        url = "https://github.com/NSRingo/WeatherKit/releases/download/v3.1.0/response.bundle.js"
+        resolver = kelee_assets.ResourceResolver(
+            BASE,
+            fetch=True,
+            fallback_cache={url: (b"tampered", "0" * 64)},
+        )
+
+        def fail_http(_url: str) -> bytes:
+            raise kelee_assets.ResourceError("E_FETCH_FAILED", "timeout", url=_url)
+
+        resolver._fetch_http = fail_http  # type: ignore[method-assign]
+        with self.assertRaises(kelee_assets.ResourceError):
+            resolver.fetch_bytes(url)
+        self.assertEqual(resolver.fallback_used(), {})
+
+    def test_persist_and_load_external_fallback_cache_roundtrip(self) -> None:
+        import kelee_assets
+
+        url = "https://github.com/NSRingo/WeatherKit/releases/download/v3.1.0/response.bundle.js"
+        payload = b"console.log('weatherkit');\n"
+        digest = kelee_assets.sha256_hex(payload)
+        resources = {url: {"sha256": digest, "relpath": None, "kind": "script"}}
+        manifest = {"schema": 1, "outputs": {"a.stoverride": {}}, "resources": resources}
+        self.out_dir.mkdir(parents=True, exist_ok=True)
+        (self.out_dir / build.MANIFEST_NAME).write_text(json.dumps(manifest), encoding="utf-8")
+
+        class FakeResolver:
+            _content_cache = {url: payload}
+
+        build._persist_external_cache(self.out_dir, FakeResolver(), resources)
+        loaded = build._load_external_fallback_cache(self.out_dir)
+        self.assertIn(url, loaded)
+        cached_path, expected = loaded[url]
+        self.assertEqual(expected, digest)
+        self.assertEqual(cached_path.read_bytes(), payload)
+
+
 if __name__ == "__main__":
     unittest.main()

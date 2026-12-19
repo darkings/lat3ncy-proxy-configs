@@ -29,6 +29,9 @@ class CountryGroupsTests(unittest.TestCase):
                           "United Kingdom", "Canada"} & groups.keys())
         for group, node in [("Germany", nodes[0]), ("Japan", nodes[1]),
                             ("United States", nodes[2]), ("Hong Kong", nodes[4])]:
+            self.assertEqual(groups[group]["type"], "url-test")
+            self.assertEqual(groups[group]["interval"], 1800)
+            self.assertEqual(groups[group]["tolerance"], 150)
             self.assertEqual(groups[group]["use"], ["SubStore"])
             self.assertTrue(re.fullmatch(groups[group]["filter"], node))
             self.assertFalse(re.fullmatch(groups[group]["filter"], nodes[3]))
@@ -51,14 +54,19 @@ class CountryGroupsTests(unittest.TestCase):
                          ["Auto", "DIRECT"])
 
     def test_regex_filters_match_only_exact_node_and_ignore_status_nodes(self):
-        result, count = generator.build_profile(TEMPLATE, ["🇰🇷 KR [1]+", "🇰🇷 剩余流量 3G", "🇩🇪 DE 01"])
+        result, count = generator.build_profile(
+            TEMPLATE,
+            ["🇰🇷 KR [1]+", "🇰🇷 剩余流量 3GB", "🇩🇪 DE 01", "🇭🇰 香港 10G"],
+        )
         groups = {g["name"]: g for g in result["proxy-groups"]}
         korean = groups["Country KR - South Korea"]["filter"]
         self.assertEqual(count, 0)
         self.assertTrue(re.fullmatch(korean, "🇰🇷 KR [1]+"))
         self.assertFalse(re.fullmatch(korean, "🇰🇷 KR 111"))
-        self.assertFalse(re.fullmatch(korean, "🇰🇷 剩余流量 3G"))
+        self.assertFalse(re.fullmatch(korean, "🇰🇷 剩余流量 3GB"))
         self.assertFalse(re.fullmatch(korean, "🇩🇪 DE 01"))
+        self.assertIn("Hong Kong", groups)
+        self.assertTrue(re.fullmatch(groups["Hong Kong"]["filter"], "🇭🇰 香港 10G"))
 
     def test_regeneration_removes_absent_country_and_adds_new_one(self):
         first, _ = generator.build_profile(TEMPLATE, ["🇭🇰 HK 01", "🇩🇪 DE 01"])

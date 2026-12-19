@@ -426,7 +426,7 @@ UPSTREAM_CONFLICT_PATCHES = [
 # Fair conversion vs. deliberate local enhancement: enhancements are recorded
 # in the build manifest separately and must not override upstream behaviour.
 ENHANCEMENT_IDS = {
-    "quic-udp-mirror": "为 DOMAIN REJECT 规则补充 UDP/443 AND 阻断，强制 QUIC 回退 TCP",
+    "quic-udp-mirror": "为非通配符 MitM 业务域名补充 UDP/443 AND 阻断，强制 QUIC 回退 TCP 进入 MitM（不再对已 REJECT 的广告域名重复生成）",
     "pinduoduo-force-http-engine": "拼多多绕过系统代理，定向强制 HTTP 引擎处理两个 MITM 域名",
     "extra-ad-domains": "按 anti-AD/Cats-Team/fmz200 交叉核对补齐上游插件漏掉的广告域名/接口",
     "pinduoduo-quic-fallback": "拼多多 QUIC 回退规则（协议嗅探前的 UDP/443 兜底）",

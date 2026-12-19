@@ -23,7 +23,7 @@ Assert-Match '(?ms)^proxies:\s*\r?\n\s+- name: Tailscale-Node\s*\r?\n\s+type: ta
 Assert-Match '(?ms)^proxies:.*?^\s+- name: Tailscale-Node.*?^\s+benchmark-disabled: true' 'Tailnet-only Tailscale node must not run a public latency test'
 Assert-NoMatch '(?m)^\s*auth-key:' 'Public Stash config must not contain a Tailscale auth key'
 Assert-NoMatch '(?m)^\s*exit-node:' 'Public Stash config must not force a Tailscale exit node'
-Assert-NoMatch '(?i)api\.9dragonfly\.com|authorization:\s*bearer|token=' 'Public Stash config must not contain a private subscription or token'
+Assert-NoMatch '(?i)authorization:\s*bearer|token=|password:' 'Public Stash config must not contain a private subscription or token'
 
 # Sub-Store is built into Stash: the profile only references its endpoint and must
 # not wire hosts/mitm/script/script-providers itself, or the built-in handler is
@@ -83,14 +83,16 @@ foreach ($group in $expectedGroups) {
 foreach ($group in @('Hong Kong', 'Taiwan', 'Japan', 'Singapore', 'United States', 'United Kingdom', 'Germany', 'Canada')) {
     $block = [regex]::Match($config, "(?ms)^\s{2}- name: $([regex]::Escape($group))\s*\r?\n.*?(?=^\s{2}- name:|^rule-providers:)").Value
     if ($block -notmatch '(?ms)^\s{4}use:\s*\r?\n\s{6}- SubStore\s*$') { throw "Stash $group must reference the SubStore provider explicitly" }
-    if ($block -notmatch '\(\?!Tailscale\(\?:-Node\)\?\$\)') { throw "Stash $group must exclude the Tailscale node from ordinary proxy selection" }
-    if ($block -notmatch '(?ms)^\s{4}type: select\s*$') { throw "Stash $group must be a manual select group" }
+    if ($block -notmatch '(?m)^\s{4}exclude-filter:.*Tailscale\(\?:-Node\)\?') { throw "Stash $group must exclude the Tailscale node via exclude-filter" }
+    if ($block -notmatch '(?ms)^\s{4}type: url-test\s*$') { throw "Stash $group must be an auto url-test group" }
+    if ($block -notmatch '(?m)^\s{4}interval:\s*1800\s*$') { throw "Stash $group must test every 1800 seconds" }
+    if ($block -notmatch '(?m)^\s{4}tolerance:\s*150\s*$') { throw "Stash $group must set tolerance: 150" }
 }
 # Top level stays group-only: Proxy offers Auto/DIRECT/country groups and never
 # expands individual subscription nodes (nodes live inside country groups).
 $proxyBlock = [regex]::Match($config, '(?ms)^\s{2}- name: Proxy\s*\r?\n.*?(?=^\s{2}- name:)').Value
 if ($proxyBlock -match '(?m)^\s{4}use:') { throw 'Stash Proxy must not expand individual nodes from SubStore' }
-foreach ($choice in @('Auto', 'DIRECT', 'Hong Kong', 'Taiwan', 'Japan', 'Singapore', 'United States')) {
+foreach ($choice in @('Auto', 'DIRECT', 'Hong Kong', 'Taiwan', 'Japan', 'Singapore', 'United States', 'United Kingdom', 'Germany', 'Canada')) {
     if ($proxyBlock -notmatch "(?m)^\s{6}- $([regex]::Escape($choice))\s*$") { throw "Stash Proxy must offer: $choice" }
 }
 # Auto latency-tests every subscription node; Proxy stays group-only.
@@ -99,10 +101,10 @@ if (-not $autoBlock) { throw 'Stash missing Auto group block' }
 if ($autoBlock -notmatch '(?ms)^\s{4}use:\s*\r?\n\s{6}- SubStore\s*$') {
     throw 'Stash Auto must latency-test every SubStore node (use: SubStore)'
 }
-if ($autoBlock -notmatch '\(\?!Tailscale\(\?:-Node\)\?\$\)') {
-    throw 'Stash Auto must exclude the Tailscale node'
+if ($autoBlock -notmatch '(?m)^\s{4}exclude-filter:.*Tailscale\(\?:-Node\)\?') {
+    throw 'Stash Auto must exclude the Tailscale node via exclude-filter'
 }
-if ($autoBlock -match '(?m)^\s{6}- (?:Hong Kong|Taiwan|Japan|Singapore|United States)\s*$') {
+if ($autoBlock -match '(?m)^\s{6}- (?:Hong Kong|Taiwan|Japan|Singapore|United States|United Kingdom|Germany|Canada)\s*$') {
     throw 'Stash Auto must not be composed of country groups'
 }
 Assert-Match '(?ms)^\s{2}- name: Tailscale\s*\r?\n\s{4}type: select\s*\r?\n\s{4}proxies:\s*\r?\n\s{6}- Tailscale-Node\s*$' 'Stash Tailscale strategy group is incomplete'

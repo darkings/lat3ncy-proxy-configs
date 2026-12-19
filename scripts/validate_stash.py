@@ -171,8 +171,17 @@ def iter_strings(node) -> Iterable[str]:
             yield from iter_strings(value)
 
 
+STASH_ARG_EXPR_RE = re.compile(r"\$\{args\.[A-Za-z_][A-Za-z0-9_.-]*(?:\|[A-Za-z0-9_-]+)?\}")
+
+
+def has_unexpanded_loon_placeholder(text: str) -> bool:
+    """Return True when ``text`` contains a non-Stash ``${...}`` placeholder."""
+
+    cleaned = STASH_ARG_EXPR_RE.sub("", text)
+    return "${" in cleaned
+
+
 PLACEHOLDER_MARKERS = (
-    "${",
     "script-path=",
     "requires_body",
     "binary_body_mode",
@@ -793,6 +802,35 @@ def validate_override(data: dict, ctx: BundleContext, path: str) -> None:
         http = {}
     if "rules" in data:
         validate_rules(data["rules"], ctx, path)
+    if "arguments-version" in data:
+        arg_ver = data["arguments-version"]
+        if not isinstance(arg_ver, int) or isinstance(arg_ver, bool) or arg_ver < 1:
+            ctx.error("E_ARGUMENTS_VERSION", f"arguments-version must be a positive integer, got {arg_ver!r}", path)
+    if "arguments" in data:
+        args_val = data["arguments"]
+        if not isinstance(args_val, (list, dict)):
+            ctx.error("E_ARGUMENTS_TYPE", "arguments must be a list or mapping", path)
+    if "cron" in data:
+        cron_section = data["cron"]
+        if not isinstance(cron_section, dict):
+            ctx.error("E_CRON_TYPE", "cron must be a mapping", path)
+        else:
+            cron_scripts = cron_section.get("script")
+            if cron_scripts is not None:
+                if not isinstance(cron_scripts, list):
+                    ctx.error("E_CRON_SCRIPT_TYPE", "cron.script must be a list", path)
+                else:
+                    for item in cron_scripts:
+                        if not isinstance(item, dict):
+                            ctx.error("E_CRON_ITEM_TYPE", "cron.script item must be a mapping", path)
+                            continue
+                        cname = item.get("name")
+                        if not isinstance(cname, str) or not cname:
+                            ctx.error("E_CRON_NAME", "cron script missing provider name", path)
+                        elif cname not in ctx.providers:
+                            ctx.error("E_CRON_PROVIDER_MISSING", f"cron script references unknown provider {cname!r}", path)
+                        if not isinstance(item.get("cron"), str) or not item["cron"].strip():
+                            ctx.error("E_CRON_EXPR", "cron script missing cron expression", path)
     # Unknown top-level keys are a schema problem.
     allowed_top = {
         "name",
@@ -804,8 +842,11 @@ def validate_override(data: dict, ctx: BundleContext, path: str) -> None:
         "version",
         "category",
         "openUrl",
+        "arguments-version",
+        "arguments",
         "rules",
         "http",
+        "cron",
         "hosts",
         "script-providers",
     }
@@ -813,13 +854,17 @@ def validate_override(data: dict, ctx: BundleContext, path: str) -> None:
     if extra:
         ctx.error("E_TOP_UNKNOWN_FIELD", f"override has unsupported top-level fields: {sorted(extra)}", path)
     # Completeness: a converted override must carry at least one operative section.
+    cron_has_scripts = isinstance(data.get("cron"), dict) and bool(data["cron"].get("script"))
     operative = bool(data.get("rules")) or any(
         http.get(key) for key in ("url-rewrite", "header-rewrite", "body-rewrite", "mock", "script")
-    ) or bool(data.get("hosts")) or bool(providers)
+    ) or bool(data.get("hosts")) or bool(providers) or cron_has_scripts
     if not operative:
         ctx.error("E_NO_OPERATIVE_CONTENT", "override has no rules/rewrites/scripts/hosts", path)
     # Forbidden legacy keys / Loon leftovers anywhere in the file.
     for text in iter_strings(data):
+        if has_unexpanded_loon_placeholder(text):
+            ctx.error("E_LEGACY_MARKER", f"legacy/leftover marker '${{' in {text[:120]}", path)
+            continue
         for marker in PLACEHOLDER_MARKERS:
             if marker in text:
                 ctx.error("E_LEGACY_MARKER", f"legacy/leftover marker {marker!r} in {text[:120]}", path)

@@ -167,13 +167,20 @@ jobs:
           assert stash['proxies'][0]['type'] == 'tailscale'
           assert stash['proxy-providers']['SubStore']['url'] == 'http://sub.store/download/ios?target=Stash'
           assert stash['subscribe-url'] == 'http://sub.store/download/ios?target=Stash'
-          provider_groups = {'Hong Kong', 'Taiwan', 'Japan', 'Singapore', 'United States'}
+          provider_groups = {
+              'Hong Kong', 'Taiwan', 'Japan', 'Singapore',
+              'United States', 'United Kingdom', 'Germany', 'Canada',
+          }
           for group in stash['proxy-groups']:
               if group['name'] in provider_groups:
                   assert group['use'] == ['SubStore']
+                  assert group['type'] == 'url-test'
           proxy = next(g for g in stash['proxy-groups'] if g['name'] == 'Proxy')
           assert 'use' not in proxy, 'Proxy must stay group-only at the top level'
-          assert proxy['proxies'] == ['Auto', 'DIRECT', 'Hong Kong', 'Taiwan', 'Japan', 'Singapore', 'United States']
+          assert proxy['proxies'] == [
+              'Auto', 'DIRECT', 'Hong Kong', 'Taiwan', 'Japan', 'Singapore',
+              'United States', 'United Kingdom', 'Germany', 'Canada',
+          ]
           auto = next(g for g in stash['proxy-groups'] if g['name'] == 'Auto')
           assert auto['use'] == ['SubStore'], 'Auto must latency-test every subscription node'
           assert 'proxies' not in auto, 'Auto must not be rewritten into a country-group list'

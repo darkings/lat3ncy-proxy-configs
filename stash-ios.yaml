@@ -1,5 +1,5 @@
 # Stash iOS configuration
-# Requires Stash iOS 3.4+ for the native Tailscale proxy type.
+# Requires Stash iOS 5.1+ (native Tailscale, exclude-filter, and url-test regional groups).
 # Add private proxy providers locally; do not publish subscription URLs or auth keys.
 
 mode: rule
@@ -22,12 +22,14 @@ dns:
   enhanced-mode: fake-ip
   fake-ip-range: 198.18.0.1/16
   fake-ip-filter-mode: blacklist
-  default-nameserver:
-    - 223.5.5.5
-    - 119.29.29.29
   nameserver:
     - 223.5.5.5
     - 119.29.29.29
+  nameserver-policy:
+    "*.lan":
+      - system
+    "*.local":
+      - system
   fake-ip-filter:
     - "*.lan"
     - "*.local"
@@ -76,7 +78,7 @@ proxy-providers:
     health-check:
       enable: true
       url: https://www.gstatic.com/generate_204
-      interval: 600
+      interval: 1800
     headers:
       User-Agent: Stash
 
@@ -145,69 +147,111 @@ proxy-groups:
     icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/TikTok.png
 
   - name: Hong Kong
-    type: select
+    type: url-test
     use:
       - SubStore
-    filter: '(?i)^(?!Tailscale(?:-Node)?$)(?!.*(?:群|邀请|返利|官网|客服|订阅|剩余|流量|套餐|到期|过期|有效期|已用|重置|机场|通知|频道|教程|更新|作者|\b(?:USE|USED|TOTAL|EXPIRE|EXPIRED|TRAFFIC|REMAINING|RESET|BANDWIDTH)\d*\b|\d{4}-\d{2}-\d{2}|\dG)).*(?:香港|港|🇭🇰|\bHK\b|Hong[ -]?Kong).*$'
+    filter: '(?i)(?:香港|港|🇭🇰|\bHK\b|Hong[ -]?Kong)'
+    exclude-filter: '(?i)(?:^Tailscale(?:-Node)?$|群|邀请|返利|官网|客服|订阅|剩余|流量|套餐|到期|过期|有效期|已用|重置|机场|通知|频道|教程|更新|作者|\b(?:USE|USED|TOTAL|EXPIRE|EXPIRED|TRAFFIC|REMAINING|RESET|BANDWIDTH)\d*\b|\d{4}-\d{2}-\d{2}|\b\d+(?:\.\d+)?\s*[MGTP]B\b)'
+    url: https://www.gstatic.com/generate_204
+    interval: 1800
+    tolerance: 150
+    lazy: true
     icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/HK.png
 
   - name: Taiwan
-    type: select
+    type: url-test
     use:
       - SubStore
-    filter: '(?i)^(?!Tailscale(?:-Node)?$)(?!.*(?:群|邀请|返利|官网|客服|订阅|剩余|流量|套餐|到期|过期|有效期|已用|重置|机场|通知|频道|教程|更新|作者|\b(?:USE|USED|TOTAL|EXPIRE|EXPIRED|TRAFFIC|REMAINING|RESET|BANDWIDTH)\d*\b|\d{4}-\d{2}-\d{2}|\dG)).*(?:台湾|台灣|臺灣|台北|臺北|🇹🇼|\bTW\b|Taiwan|Taipei).*$'
+    filter: '(?i)(?:台湾|台灣|臺灣|台北|臺北|🇹🇼|\bTW\b|Taiwan|Taipei)'
+    exclude-filter: '(?i)(?:^Tailscale(?:-Node)?$|群|邀请|返利|官网|客服|订阅|剩余|流量|套餐|到期|过期|有效期|已用|重置|机场|通知|频道|教程|更新|作者|\b(?:USE|USED|TOTAL|EXPIRE|EXPIRED|TRAFFIC|REMAINING|RESET|BANDWIDTH)\d*\b|\d{4}-\d{2}-\d{2}|\b\d+(?:\.\d+)?\s*[MGTP]B\b)'
+    url: https://www.gstatic.com/generate_204
+    interval: 1800
+    tolerance: 150
+    lazy: true
     icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/TW.png
 
   - name: Japan
-    type: select
+    type: url-test
     use:
       - SubStore
-    filter: '(?i)^(?!Tailscale(?:-Node)?$)(?!.*(?:群|邀请|返利|官网|客服|订阅|剩余|流量|套餐|到期|过期|有效期|已用|重置|机场|通知|频道|教程|更新|作者|\b(?:USE|USED|TOTAL|EXPIRE|EXPIRED|TRAFFIC|REMAINING|RESET|BANDWIDTH)\d*\b|\d{4}-\d{2}-\d{2}|\dG)).*(?:日本|东京|東京|大阪|🇯🇵|\bJP\b|Japan|Tokyo|Osaka).*$'
+    filter: '(?i)(?:日本|东京|東京|大阪|🇯🇵|\bJP\b|Japan|Tokyo|Osaka)'
+    exclude-filter: '(?i)(?:^Tailscale(?:-Node)?$|群|邀请|返利|官网|客服|订阅|剩余|流量|套餐|到期|过期|有效期|已用|重置|机场|通知|频道|教程|更新|作者|\b(?:USE|USED|TOTAL|EXPIRE|EXPIRED|TRAFFIC|REMAINING|RESET|BANDWIDTH)\d*\b|\d{4}-\d{2}-\d{2}|\b\d+(?:\.\d+)?\s*[MGTP]B\b)'
+    url: https://www.gstatic.com/generate_204
+    interval: 1800
+    tolerance: 150
+    lazy: true
     icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/JP.png
 
   - name: Singapore
-    type: select
+    type: url-test
     use:
       - SubStore
-    filter: '(?i)^(?!Tailscale(?:-Node)?$)(?!.*(?:群|邀请|返利|官网|客服|订阅|剩余|流量|套餐|到期|过期|有效期|已用|重置|机场|通知|频道|教程|更新|作者|\b(?:USE|USED|TOTAL|EXPIRE|EXPIRED|TRAFFIC|REMAINING|RESET|BANDWIDTH)\d*\b|\d{4}-\d{2}-\d{2}|\dG)).*(?:新加坡|狮城|獅城|🇸🇬|\bSG\b|Singapore).*$'
+    filter: '(?i)(?:新加坡|狮城|獅城|🇸🇬|\bSG\b|Singapore)'
+    exclude-filter: '(?i)(?:^Tailscale(?:-Node)?$|群|邀请|返利|官网|客服|订阅|剩余|流量|套餐|到期|过期|有效期|已用|重置|机场|通知|频道|教程|更新|作者|\b(?:USE|USED|TOTAL|EXPIRE|EXPIRED|TRAFFIC|REMAINING|RESET|BANDWIDTH)\d*\b|\d{4}-\d{2}-\d{2}|\b\d+(?:\.\d+)?\s*[MGTP]B\b)'
+    url: https://www.gstatic.com/generate_204
+    interval: 1800
+    tolerance: 150
+    lazy: true
     icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/SG.png
 
   - name: United States
-    type: select
+    type: url-test
     use:
       - SubStore
-    filter: '(?i)^(?!Tailscale(?:-Node)?$)(?!.*(?:群|邀请|返利|官网|客服|订阅|剩余|流量|套餐|到期|过期|有效期|已用|重置|机场|通知|频道|教程|更新|作者|\b(?:USE|USED|TOTAL|EXPIRE|EXPIRED|TRAFFIC|REMAINING|RESET|BANDWIDTH)\d*\b|\d{4}-\d{2}-\d{2}|\dG)).*(?:美国|美國|🇺🇸|\bUS(?:A)?\b|United[ -]?States|America|Los[ -]?Angeles|San[ -]?Jose|Seattle|New[ -]?York).*$'
+    filter: '(?i)(?:美国|美國|🇺🇸|\bUS(?:A)?\b|United[ -]?States|America|Los[ -]?Angeles|San[ -]?Jose|Seattle|New[ -]?York)'
+    exclude-filter: '(?i)(?:^Tailscale(?:-Node)?$|群|邀请|返利|官网|客服|订阅|剩余|流量|套餐|到期|过期|有效期|已用|重置|机场|通知|频道|教程|更新|作者|\b(?:USE|USED|TOTAL|EXPIRE|EXPIRED|TRAFFIC|REMAINING|RESET|BANDWIDTH)\d*\b|\d{4}-\d{2}-\d{2}|\b\d+(?:\.\d+)?\s*[MGTP]B\b)'
+    url: https://www.gstatic.com/generate_204
+    interval: 1800
+    tolerance: 150
+    lazy: true
     icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/US.png
 
   - name: United Kingdom
-    type: select
+    type: url-test
     use:
       - SubStore
-    filter: '(?i)^(?!Tailscale(?:-Node)?$)(?!.*(?:群|邀请|返利|官网|客服|订阅|剩余|流量|套餐|到期|过期|有效期|已用|重置|机场|通知|频道|教程|更新|作者|\b(?:USE|USED|TOTAL|EXPIRE|EXPIRED|TRAFFIC|REMAINING|RESET|BANDWIDTH)\d*\b|\d{4}-\d{2}-\d{2}|\dG)).*(?:英国|英國|伦敦|倫敦|🇬🇧|\bUK\b|\bGB\b|United[ -]?Kingdom|Britain|London).*$'
+    filter: '(?i)(?:英国|英國|伦敦|倫敦|🇬🇧|\bUK\b|\bGB\b|United[ -]?Kingdom|Britain|London)'
+    exclude-filter: '(?i)(?:^Tailscale(?:-Node)?$|群|邀请|返利|官网|客服|订阅|剩余|流量|套餐|到期|过期|有效期|已用|重置|机场|通知|频道|教程|更新|作者|\b(?:USE|USED|TOTAL|EXPIRE|EXPIRED|TRAFFIC|REMAINING|RESET|BANDWIDTH)\d*\b|\d{4}-\d{2}-\d{2}|\b\d+(?:\.\d+)?\s*[MGTP]B\b)'
+    url: https://www.gstatic.com/generate_204
+    interval: 1800
+    tolerance: 150
+    lazy: true
     icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/UK.png
 
   - name: Germany
-    type: select
+    type: url-test
     use:
       - SubStore
-    filter: '(?i)^(?!Tailscale(?:-Node)?$)(?!.*(?:群|邀请|返利|官网|客服|订阅|剩余|流量|套餐|到期|过期|有效期|已用|重置|机场|通知|频道|教程|更新|作者|\b(?:USE|USED|TOTAL|EXPIRE|EXPIRED|TRAFFIC|REMAINING|RESET|BANDWIDTH)\d*\b|\d{4}-\d{2}-\d{2}|\dG)).*(?:德国|德國|法兰克福|法蘭克福|柏林|🇩🇪|\bDE\b|Germany|Frankfurt|Berlin).*$'
+    filter: '(?i)(?:德国|德國|法兰克福|法蘭克福|柏林|🇩🇪|\bDE\b|Germany|Frankfurt|Berlin)'
+    exclude-filter: '(?i)(?:^Tailscale(?:-Node)?$|群|邀请|返利|官网|客服|订阅|剩余|流量|套餐|到期|过期|有效期|已用|重置|机场|通知|频道|教程|更新|作者|\b(?:USE|USED|TOTAL|EXPIRE|EXPIRED|TRAFFIC|REMAINING|RESET|BANDWIDTH)\d*\b|\d{4}-\d{2}-\d{2}|\b\d+(?:\.\d+)?\s*[MGTP]B\b)'
+    url: https://www.gstatic.com/generate_204
+    interval: 1800
+    tolerance: 150
+    lazy: true
     icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/DE.png
 
   - name: Canada
-    type: select
+    type: url-test
     use:
       - SubStore
-    filter: '(?i)^(?!Tailscale(?:-Node)?$)(?!.*(?:群|邀请|返利|官网|客服|订阅|剩余|流量|套餐|到期|过期|有效期|已用|重置|机场|通知|频道|教程|更新|作者|\b(?:USE|USED|TOTAL|EXPIRE|EXPIRED|TRAFFIC|REMAINING|RESET|BANDWIDTH)\d*\b|\d{4}-\d{2}-\d{2}|\dG)).*(?:加拿大|🇨🇦|\bCA\b|Canada|Toronto|Vancouver|Montreal).*$'
+    filter: '(?i)(?:加拿大|🇨🇦|\bCA\b|Canada|Toronto|Vancouver|Montreal)'
+    exclude-filter: '(?i)(?:^Tailscale(?:-Node)?$|群|邀请|返利|官网|客服|订阅|剩余|流量|套餐|到期|过期|有效期|已用|重置|机场|通知|频道|教程|更新|作者|\b(?:USE|USED|TOTAL|EXPIRE|EXPIRED|TRAFFIC|REMAINING|RESET|BANDWIDTH)\d*\b|\d{4}-\d{2}-\d{2}|\b\d+(?:\.\d+)?\s*[MGTP]B\b)'
+    url: https://www.gstatic.com/generate_204
+    interval: 1800
+    tolerance: 150
+    lazy: true
     icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/CA.png
 
   - name: Auto
     # Auto 直接对所有订阅节点做自动测速；Proxy 只暴露 Auto/直连/国家组，
-    # 想按地区挑节点时进对应国家组。
+    # 各国家组也各自自动测速选出最优节点。
     type: url-test
     use:
       - SubStore
-    filter: '(?i)^(?!Tailscale(?:-Node)?$)(?!.*(?:群|邀请|返利|官网|客服|订阅|剩余|流量|套餐|到期|过期|有效期|已用|重置|机场|通知|频道|教程|更新|作者|\b(?:USE|USED|TOTAL|EXPIRE|EXPIRED|TRAFFIC|REMAINING|RESET|BANDWIDTH)\d*\b|\d{4}-\d{2}-\d{2}|\dG)).+$'
+    exclude-filter: '(?i)(?:^Tailscale(?:-Node)?$|群|邀请|返利|官网|客服|订阅|剩余|流量|套餐|到期|过期|有效期|已用|重置|机场|通知|频道|教程|更新|作者|\b(?:USE|USED|TOTAL|EXPIRE|EXPIRED|TRAFFIC|REMAINING|RESET|BANDWIDTH)\d*\b|\d{4}-\d{2}-\d{2}|\b\d+(?:\.\d+)?\s*[MGTP]B\b)'
+    url: https://www.gstatic.com/generate_204
     interval: 1800
+    tolerance: 150
     lazy: true
     icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/Urltest.png
 
@@ -357,7 +401,6 @@ rules:
   - RULE-SET,Private-Domain,DIRECT
   - RULE-SET,Private-IP,DIRECT,no-resolve
   # 资源下载入口独立于远程 GitHub 规则，缺少缓存时仍能经代理下载规则库。
-  - DOMAIN,raw.githubusercontent.com,GitHub
   - DOMAIN-SUFFIX,github.com,GitHub
   - DOMAIN-SUFFIX,githubusercontent.com,GitHub
   # 保留微信自己的解析服务，避免广告库阻断 HTTPDNS 后连接不稳定。
@@ -384,8 +427,6 @@ rules:
   - AND,((DOMAIN,adbehavior.ximalaya.com),(NETWORK,UDP),(DST-PORT,443)),REJECT
   - AND,((DOMAIN,adbehavior.wsa.ximalaya.com),(NETWORK,UDP),(DST-PORT,443)),REJECT
   - AND,((DOMAIN,ad.ximalaya.com),(NETWORK,UDP),(DST-PORT,443)),REJECT
-  - AND,((DOMAIN,adbs.ximalaya.com),(NETWORK,UDP),(DST-PORT,443)),REJECT
-  - AND,((DOMAIN,adwbs.ximalaya.com),(NETWORK,UDP),(DST-PORT,443)),REJECT
   # 常用国内服务的本地兜底：CN-Domain/CN-IP 未下载时也不落入 MATCH,Proxy。
   # 广告规则在前，正常业务域名直连；去广告覆写的规则仍可能优先于主配置。
   - DOMAIN-SUFFIX,weixin.qq.com,DIRECT

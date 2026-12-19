@@ -98,6 +98,7 @@ class ResourceResolver:
         mirror_base: str = "",
         fetch: bool = True,
         snapshots: Optional[Mapping[str, bytes | str | Path]] = None,
+        fallback_cache: Optional[Mapping[str, tuple[bytes | str | Path, str]]] = None,
         timeout: int = 20,
         retries: int = 3,
         headers: Optional[Mapping[str, str]] = None,
@@ -106,11 +107,13 @@ class ResourceResolver:
         self.mirror_base = (mirror_base or self.public_base).rstrip("/")
         self.fetch_enabled = bool(fetch)
         self.snapshots = dict(snapshots or {})
+        self.fallback_cache = dict(fallback_cache or {})
         self.timeout = timeout
         self.retries = retries
         self.headers = dict(headers or DEFAULT_HEADERS)
         self._content_cache: dict[str, bytes] = {}
         self._resource_hashes: dict[str, str] = {}
+        self._fallback_used: dict[str, str] = {}
         self._assets_by_relpath: dict[str, PublishedAsset] = {}
         self._url_to_asset: dict[str, PublishedAsset] = {}
         self._nested_seen: set[str] = set()
@@ -129,6 +132,23 @@ class ResourceResolver:
         path = Path(value)
         return path.read_bytes()
 
+    def _fallback_bytes(self, url: str) -> Optional[tuple[bytes, str]]:
+        entry = self.fallback_cache.get(url)
+        if entry is None:
+            return None
+        source, expected_sha = entry
+        expected = (expected_sha or "").strip().lower()
+        if len(expected) != 64:
+            return None
+        try:
+            data = source if isinstance(source, bytes) else Path(source).read_bytes()
+        except OSError:
+            return None
+        digest = sha256_hex(data).lower()
+        if digest != expected:
+            return None
+        return data, digest
+
     def fetch_bytes(self, url: str) -> bytes:
         """Return the raw bytes of an upstream resource (cached)."""
 
@@ -137,10 +157,22 @@ class ResourceResolver:
         if url in self.snapshots or not self.fetch_enabled:
             data = self._snapshot_bytes(url)
         else:
-            data = self._fetch_http(url)
+            try:
+                data = self._fetch_http(url)
+            except ResourceError:
+                fallback = self._fallback_bytes(url)
+                if fallback is None:
+                    raise
+                data, digest = fallback
+                self._fallback_used[url] = digest
         self._content_cache[url] = data
         self._resource_hashes[url] = sha256_hex(data)
         return data
+
+    def fallback_used(self) -> dict[str, str]:
+        """URL -> verified sha256 for resources satisfied by ``fallback_cache``."""
+
+        return dict(self._fallback_used)
 
     def fetch_text(self, url: str, *, errors: str = "replace") -> str:
         return self.fetch_bytes(url).decode("utf-8", errors=errors)

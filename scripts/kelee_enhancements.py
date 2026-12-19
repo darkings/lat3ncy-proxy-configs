@@ -138,6 +138,15 @@ APP_EXTRA_RULES = {
 }
 
 APP_EXTRA_MITM = {
+    "Block_HTTPDNS.lpx": [
+        "cdn.wup.huya.com",
+        "gslbali.ximalaya.com",
+    ],
+    "Remove_ads_by_keli.lpx": [
+        "api.flydigi.com",
+        "app.10099.com.cn",
+        "client-api-v2.oray.com",
+    ],
     "Himalaya_remove_ads.lpx": [
         "api.ximalaya.com",
         "apihera.ximalaya.com",

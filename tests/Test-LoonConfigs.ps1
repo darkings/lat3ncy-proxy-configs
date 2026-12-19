@@ -1,4 +1,4 @@
-$ErrorActionPreference = 'Stop'
+﻿$ErrorActionPreference = 'Stop'
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $configs = [ordered]@{
@@ -226,7 +226,8 @@ $iosAppPlugins = @(
     'XiaobaiPrint_remove_ads',
     'Himalaya_remove_ads',
     'XiaChuFang_remove_ads',
-    'Zhihu_remove_ads'
+    'Zhihu_remove_ads',
+    'DragonRead_remove_ads'
 )
 foreach ($plugin in $iosAppPlugins) {
     Assert-Match $iosPlugins "(?m)^https://kelee\.one/Tool/Loon/Lpx/$([regex]::Escape($plugin))\.lpx,.+enabled=true\s*$" "iOS missing enabled KeLee plugin: $plugin"

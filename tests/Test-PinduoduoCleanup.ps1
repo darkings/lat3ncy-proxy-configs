@@ -85,6 +85,9 @@ if ($loonPlugin -notmatch '(?m)^hostname\s*=.*api\.pinduoduo\.com.*m\.pinduoduo\
     throw 'Loon plugin MITM hostnames must cover the scripted Pinduoduo responses'
 }
 foreach ($contract in @(
+    '(?m)^\s{2}force-http-engine:\s*$',
+    '(?m)^\s{4}- api\.pinduoduo\.com:443\s*$',
+    '(?m)^\s{4}- m\.pinduoduo\.net:443\s*$',
     '(?m)^\s{4}- api\.pinduoduo\.com\s*$',
     '(?m)^\s{4}- m\.pinduoduo\.net\s*$',
     '(?m)^\s{2}body-rewrite:\s*$',

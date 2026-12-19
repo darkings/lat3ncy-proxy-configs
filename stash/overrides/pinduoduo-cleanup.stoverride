@@ -2,6 +2,10 @@ name: 拼多多净化（本仓库修订）
 desc: 移除开屏、首页推广、额外底栏入口、个人中心推广及订单推荐。需要安装并信任 Stash MitM 证书。
 
 rules:
+  - AND,((DOMAIN,m.pinduoduo.net),(NETWORK,UDP),(DST-PORT,443)),REJECT
+  - AND,((DOMAIN,api.pinduoduo.com),(NETWORK,UDP),(DST-PORT,443)),REJECT
+  - 'AND,((URL-REGEX,^http:\/\/((25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\/d(\d)?),(USER-AGENT,*com.xunmeng.pinduoduo*)),REJECT'
+  - 'AND,((URL-REGEX,^http:\/\/\[[0-9a-fA-F:]+\]\/d(\d)?\?),(USER-AGENT,*com.xunmeng.pinduoduo*)),REJECT'
   - DOMAIN,sdk.1rtb.net,REJECT
   - DOMAIN,titan.pinduoduo.com,REJECT
   - DOMAIN,xg.pinduoduo.com,REJECT
@@ -18,6 +22,10 @@ rules:
   - DOMAIN,cd-1.pddpic.com,REJECT
 
 http:
+  force-http-engine:
+    - api.pinduoduo.com:443
+    - m.pinduoduo.net:443
+
   mitm:
     - api.pinduoduo.com
     - api.yangkeduo.com

@@ -91,6 +91,7 @@ BUILD_MANIFEST_SCHEMA = 1
 MANIFEST_NAME = ".build-manifest.json"
 STATE_NAME = ".hashes.json"
 TARGETS_NAME = "targets.json"
+EXTERNAL_CACHE_DIRNAME = ".external-cache"
 PROVIDER_BUNDLE_NAME = "kelee-scripts.stoverride"
 PAGE_NAME = "index.html"
 SCRIPTS_DIRNAME = "scripts"
@@ -423,6 +424,7 @@ class DefaultPipeline(Pipeline):
         mirror_base: str,
         fetch: bool,
         resource_snapshots: Mapping[str, Any],
+        fallback_cache: Mapping[str, Any] | None = None,
     ) -> Any:
         try:
             import kelee_assets
@@ -436,6 +438,8 @@ class DefaultPipeline(Pipeline):
             "fetch": fetch,
             "snapshots": dict(resource_snapshots or {}),
         }
+        if fallback_cache:
+            kwargs["fallback_cache"] = dict(fallback_cache)
         executor = resolver_cls(public_base, **kwargs)
         return executor
 
@@ -1673,11 +1677,14 @@ def build_bundle(
     }
 
     # ---- conversion -----------------------------------------------------
-    resolver = pipeline.make_resolver(
+    fallback_cache = _load_external_fallback_cache(out_dir) if use_fetch else {}
+    resolver = _call_with_supported_kwargs(
+        pipeline.make_resolver,
         public_base=base,
         mirror_base=mirror,
         fetch=use_fetch,
         resource_snapshots=resource_map,
+        fallback_cache=fallback_cache,
     )
     outcomes: list[ConversionOutcome] = []
     conversion_errors: list[Diagnostic] = []
@@ -1715,6 +1722,21 @@ def build_bundle(
             )
     if conversion_errors:
         raise BuildError("conversion failed", conversion_errors)
+
+    fallback_used_fn = getattr(resolver, "fallback_used", None)
+    if callable(fallback_used_fn):
+        for url, digest in sorted((fallback_used_fn() or {}).items()):
+            msg = f"upstream fetch failed; reused SHA-256-verified cached script ({digest[:12]}): {url}"
+            emit(f"  WARN: {msg}")
+            warnings.append(
+                Diagnostic(
+                    "W_FETCH_FALLBACK_CACHE",
+                    msg,
+                    blocking=False,
+                    severity="warning",
+                    source="build",
+                )
+            )
 
     # ---- legacy static assets (old installed overrides) -----------------
     if publish_legacy_static:
@@ -1934,6 +1956,7 @@ def build_bundle(
             ])
         _write_json_atomic(out_dir / MANIFEST_NAME, manifest)
         write_state(out_dir, manifest=manifest, sources=source_meta)
+        _persist_external_cache(out_dir, resolver, resources)
 
     emit(
         f"built bundle: {len(stage.outputs)} output(s), {len(stage.providers)} provider(s), "
@@ -1955,6 +1978,62 @@ def build_bundle(
         totals=totals,
         warnings=warnings,
     )
+
+
+def _external_cache_filename(url: str, sha256: str) -> str:
+    from urllib.parse import urlparse
+
+    base = urlparse(url).path.rsplit("/", 1)[-1] or "script.js"
+    slug = re.sub(r"[^A-Za-z0-9._-]+", "-", base).strip("-._").lower() or "script.js"
+    return f"{sha256[:12]}-{slug}"
+
+
+def _load_external_fallback_cache(out_dir: Path) -> dict[str, tuple[Path, str]]:
+    manifest = _previous_manifest(out_dir)
+    if not manifest:
+        return {}
+    cache_dir = Path(out_dir) / EXTERNAL_CACHE_DIRNAME
+    if not cache_dir.is_dir():
+        return {}
+    result: dict[str, tuple[Path, str]] = {}
+    for url, meta in (manifest.get("resources") or {}).items():
+        if not isinstance(meta, Mapping) or meta.get("relpath"):
+            continue
+        if meta.get("kind") != "script":
+            continue
+        expected = str(meta.get("sha256") or "").strip().lower()
+        if not re.fullmatch(r"[0-9a-f]{64}", expected):
+            continue
+        candidate = cache_dir / _external_cache_filename(str(url), expected)
+        if candidate.is_file():
+            result[str(url)] = (candidate, expected)
+    return result
+
+
+def _persist_external_cache(
+    out_dir: Path,
+    resolver: Any,
+    resources: Mapping[str, Mapping[str, Any]],
+) -> None:
+    content_cache = getattr(resolver, "_content_cache", None)
+    if not isinstance(content_cache, Mapping):
+        return
+    cache_dir = Path(out_dir) / EXTERNAL_CACHE_DIRNAME
+    for url, meta in sorted(resources.items()):
+        if not isinstance(meta, Mapping) or meta.get("relpath"):
+            continue
+        if meta.get("kind") != "script":
+            continue
+        expected = str(meta.get("sha256") or "").strip().lower()
+        data = content_cache.get(url)
+        if not isinstance(data, (bytes, bytearray)) or not re.fullmatch(r"[0-9a-f]{64}", expected):
+            continue
+        if _sha256_bytes(bytes(data)).lower() != expected:
+            continue
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        target = cache_dir / _external_cache_filename(url, expected)
+        if not target.is_file() or _sha256_file(target).lower() != expected:
+            _write_bytes_atomic(target, bytes(data))
 
 
 # ---------------------------------------------------------------------------

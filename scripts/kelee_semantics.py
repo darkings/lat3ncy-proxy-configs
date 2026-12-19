@@ -566,9 +566,9 @@ def convert_rules(rule_lines: list[str], ctx: ConversionContext) -> None:
         if converted:
             rules.append(converted)
             ctx.bump("rules")
-    if not rules:
-        return
     extra_rules = [re.sub(r"\s*,\s*", ",", rule.strip()) for rule in enh.APP_EXTRA_RULES.get(ctx.source_filename, [])]
+    if not rules and not extra_rules:
+        return
     for rule in extra_rules:
         ctx.bump("enhancement_rules")
     if extra_rules:
@@ -597,20 +597,27 @@ def convert_rules(rule_lines: list[str], ctx: ConversionContext) -> None:
                 evidence=", ".join(removed),
             )
     if ctx.source_filename not in enh.QUIC_MIRROR_EXCLUDE:
+        rejected_hosts: set[str] = set()
+        for rule in rules:
+            match = re.match(r"^(?:DOMAIN|DOMAIN-SUFFIX),([^,]+),REJECT$", rule)
+            if match:
+                rejected_hosts.add(match.group(1).lower())
         mirrored = []
         seen = set(rules)
-        for rule in rules:
-            match = re.match(r"^(DOMAIN|DOMAIN-SUFFIX),([^,]+),REJECT$", rule)
-            if not match:
+        for host in ctx.mitm:
+            clean_host = host.strip().lower()
+            if not clean_host or "*" in clean_host or clean_host.startswith("-") or ":" in clean_host:
                 continue
-            and_rule = f"AND,(({match.group(1)},{match.group(2)}),(NETWORK,UDP),(DST-PORT,443)),REJECT"
+            if clean_host in rejected_hosts:
+                continue
+            and_rule = f"AND,((DOMAIN,{clean_host}),(NETWORK,UDP),(DST-PORT,443)),REJECT"
             if and_rule not in seen:
                 mirrored.append(and_rule)
                 seen.add(and_rule)
         if mirrored:
             ctx.add_enhancement("quic-udp-mirror", len(mirrored))
             rules = mirrored + rules
-    ctx.rules = rules
+    ctx.rules = list(dict.fromkeys(rules))
 
 
 def _filter_conflicting_extra_rewrites(lines: list[str], ctx: ConversionContext) -> list[str]:
@@ -916,7 +923,7 @@ def _flatten_json_paths(value) -> list[str]:
         path = raw.strip()
         if not path:
             continue
-        path = path[1:] if path.startswith("$.") else (path[1:] if path.startswith(".") else path)
+        path = path[2:] if path.startswith("$.") else (path[1:] if path.startswith(".") else path)
         paths.append(path)
     return paths
 
@@ -2520,8 +2527,8 @@ def convert_lpx(
     )
     ctx.mirror_scripts = mirror_scripts
     ctx.arguments = parse_arguments(sections, ctx)
-    convert_rules(_section(sections, "Rule"), ctx)
     convert_mitm(_section(sections, "MitM"), ctx)
+    convert_rules(_section(sections, "Rule"), ctx)
     rewrite_lines = _merge_continuation_lines(_section(sections, "Rewrite"))
     extra_rewrites = _filter_conflicting_extra_rewrites(
         enh.APP_EXTRA_REWRITES.get(source_filename, []), ctx

@@ -492,6 +492,23 @@ class BundleCompletenessTests(ValidatorTestCase):
         with self.assertRaises(ValidationError):
             validate_bundle_or_raise(root, public_base=PUBLIC_BASE)
 
+    def test_accepts_stash_51_arguments_and_cron_sections(self) -> None:
+        override = valid_override()
+        override["arguments-version"] = 1
+        override["arguments"] = [{"name": "region", "type": "string", "default": "CN"}]
+        override["http"]["script"][0]["argument"] = '{"region":${args.region|json}}'
+        override["cron"] = {
+            "script": [
+                {
+                    "name": "fixture-script",
+                    "cron": "0 8 * * *",
+                    "argument": '{"region":${args.region|json}}',
+                }
+            ]
+        }
+        diagnostics = self.validate(self.bundle(override=override))
+        self.assertEqual(blocking(diagnostics), [], diagnostics)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -28,7 +28,7 @@ SELECT_GROUPS = ("Proxy", "Spotify", "Telegram", "OpenAI", "GitHub", "Microsoft"
 STATUS_NODE_FILTER = (
     r"(?i)^(?!Tailscale(?:-Node)?$)(?!.*(?:群|邀请|返利|官网|客服|订阅|剩余|流量|套餐|到期|过期"
     r"|有效期|已用|重置|机场|通知|频道|教程|更新|作者|\b(?:USE|USED|TOTAL|EXPIRE|EXPIRED|TRAFFIC"
-    r"|REMAINING|RESET|BANDWIDTH)\d*\b|\d{4}-\d{2}-\d{2}|\dG)).+$"
+    r"|REMAINING|RESET|BANDWIDTH)\d*\b|\d{4}-\d{2}-\d{2}|\b\d+(?:\.\d+)?\s*[MGTP]B\b)).+$"
 )
 
 # A country flag always works (including countries not in this table). These
@@ -143,12 +143,16 @@ def build_profile(template: dict, names: list[str], collection: bool = False) ->
         display = label if label in OLD_REGIONS else f"Country {code} - {label}"
         country_groups.append({
             "name": display,
-            "type": "select",
+            "type": "url-test",
             "use": ["SubStore"],
             # Exact names avoid accidentally including other countries after a
             # subscription renames or adds nodes. Refresh the whole profile
             # when nodes change; refreshing the provider alone cannot add groups.
             "filter": "^(?:" + "|".join(escape_filter(n) for n in grouped[code]) + ")$",
+            "url": "https://www.gstatic.com/generate_204",
+            "interval": 1800,
+            "tolerance": 150,
+            "lazy": True,
         })
     new_names = [group["name"] for group in country_groups]
     if len(set(new_names)) != len(new_names) or set(names) & (set(original) | set(new_names)):
@@ -159,10 +163,10 @@ def build_profile(template: dict, names: list[str], collection: bool = False) ->
         if not all(old in proxy_list for old in OLD_REGIONS):
             raise ValueError(f"Template selection group {group_name} has changed")
         group["proxies"] = [p for p in proxy_list if p not in OLD_REGIONS] + new_names
-    # Auto latency-tests every subscription node, so it must keep use/filter and
-    # must not be rewritten into a country-group list.
+    # Auto latency-tests every subscription node, so it must keep use and
+    # filter/exclude-filter and must not be rewritten into a country-group list.
     auto = original["Auto"]
-    if auto.get("use") != ["SubStore"] or not auto.get("filter"):
+    if auto.get("use") != ["SubStore"] or not (auto.get("exclude-filter") or auto.get("filter")):
         raise ValueError("Template Auto group must still test all SubStore nodes")
     profile["proxy-groups"] = [g for g in groups if g["name"] not in OLD_REGIONS] + country_groups
     if collection:

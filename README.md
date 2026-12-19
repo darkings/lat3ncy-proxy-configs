@@ -42,13 +42,13 @@ Loon 配置使用对应 Raw 链接导入，导入后需在本地添加节点订�
 
 两端均启用 IPv6 和系统 DNS，禁用 STUN 以减少直连 IP 泄漏，并在策略切换时重建现有连接。Tailscale 的 `100.64.0.0/10`、`fd7a:115c:a1e0::/48`、`*.ts.net` 与 `*.tailscale.com` 优先直连。iOS 继续绕过代理和 TUN；macOS 还将 `100.100.100.100/32` 加入 `skip-proxy`，但不放入 `bypass-tun`，避免与 Tailscale 路由冲突。
 
-香港、台湾、日本、新加坡、美国、英国、德国、加拿大是八个地区手动选择组，节点由 `filter` 从订阅里筛出，默认落在列表第一个节点；只有 `Auto` 组做自动测速（1800 秒一次）。全球和地区节点筛选都会排除订阅状态节点，包括“剩余流量、套餐到期、有效期、已用、重置”以及对应英文名称，防止信息节点进入策略组。
+香港、台湾、日本、新加坡、美国是五个地区自动测速组（600 秒一次），节点由 `[Remote Filter]` 从订阅里筛出；`Auto` 组对所有全球节点做自动测速（600 秒一次）。全球和地区节点筛选都会排除订阅状态节点，包括“剩余流量、套餐到期、有效期、已用、重置”以及对应英文名称，防止信息节点进入策略组。
 
-顶层策略顺序为 Proxy、各应用组、Auto 和八个地区组。Proxy 默认使用 Auto，也可切换地区或 DIRECT；应用组可直接选择 Auto、DIRECT 和地区组。策略组均带图标；macOS 额外使用独立 Zed 策略处理 `zed.dev` 桌面服务。Microsoft 中国区服务优先直连，需代理的服务进入对应策略；macOS 的 Steam 中国区下载/CDN 也优先直连；Apple（含 iCloud）服务与 Zed 桌面服务整体直连，不设策略组，保证两端同步链路最短。Microsoft 中国区列表由 `domain-list-community` 中递归解析出的 `@cn` 条目生成，并置于 Microsoft 宽规则之前。
+顶层策略顺序为 Proxy、各应用组、Auto 和五个地区组。Proxy 默认使用 Auto，也可切换地区、DIRECT 或全球节点；应用组可直接选择 Proxy、DIRECT 和地区组。策略组均带图标；macOS 额外使用独立 Zed 策略处理 `zed.dev` 桌面服务。Microsoft 中国区服务优先直连，需代理的服务进入对应策略；macOS 的 Steam 中国区下载/CDN 也优先直连；Apple（含 iCloud）服务与 Zed 桌面服务整体直连，不设策略组，保证两端同步链路最短。Microsoft 中国区列表由 `domain-list-community` 中递归解析出的 `@cn` 条目生成，并置于 Microsoft 宽规则之前。
 
 ### iOS 配置
 
-iOS 版包含 TikTok、BoxJs、Sub-Store、Script-Hub 等移动端策略和工具，TestFlight 地区解锁保持关闭。默认启用 Apple 天气增强、QQ 链接解锁、Spotify 去广告与歌词增强、哔哩哔哩、高德地图、京东、拼多多、淘宝、微信公众号、微信外部链接、微信小程序、闲鱼、小白智慧打印、喜马拉雅、下厨房、知乎和美团等专项净化插件。
+iOS 版包含 TikTok、BoxJs、Sub-Store、Script-Hub 等移动端策略和工具，TestFlight 地区解锁保持关闭。默认启用 Apple 天气增强、QQ 链接解锁、Spotify 去广告与歌词增强、哔哩哔哩、高德地图、京东、拼多多、淘宝、微信公众号、微信外部链接、微信小程序、闲鱼、小白智慧打印、喜马拉雅、下厨房、知乎、番茄小说和美团等专项净化插件。
 
 ### macOS 配置
 
@@ -56,11 +56,11 @@ macOS 版面向 Mac 本机客户端，不作为局域网网关。它使用 Steam
 
 ## Stash iOS 与 Tailscale
 
-Stash 版要求 iOS 客户端 3.4 或更高版本，使用名为 `Tailscale` 的策略组包裹 `Tailscale-Node` 原生节点（Tailscale 机器名为 `ios`）。它不依赖同时启动独立的 Tailscale App：`*.ts.net`、`100.64.0.0/10` 和 `fd7a:115c:a1e0::/48` 会进入该策略组，`*.tailscale.com` 登录与控制面则保持直连，避免认证和建链递归。该节点关闭普通公网延迟测试，因为没有指定 exit node；普通互联网流量仍由 Proxy 与各应用策略处理。
+Stash 版面向 iOS 客户端 5.1 或更高版本（使用原生 `tailscale` 节点与 `exclude-filter` 节点过滤），使用名为 `Tailscale` 的策略组包裹 `Tailscale-Node` 原生节点（Tailscale 机器名为 `ios`）。它不依赖同时启动独立的 Tailscale App：`*.ts.net`、`100.64.0.0/10` 和 `fd7a:115c:a1e0::/48` 会进入该策略组，`*.tailscale.com` 登录与控制面则保持直连，避免认证和建链递归。该节点关闭普通公网延迟测试，因为没有指定 exit node；普通互联网流量仍由 Proxy 与各应用策略处理。
 
 Sub-Store 由 Stash 自带（配置页「创建/工具」菜单里的 Sub-Store 条目）。`stash-ios.yaml` 只保留两处引用：`subscribe-url` 与 `SubStore` 远程代理集，都指向 `http://sub.store/download/ios?target=Stash`；**不再声明 `hosts`、`http.mitm`、`http.script` 与 `script-providers`**——自定义宿主映射会把来自带的 `sub.store` 挡到 `127.0.0.1`，前端只会报 `code: 0 Network Error` 并索要后端地址。若自带条目尚未安装，先在「配置 → 创建/工具」里安装 Sub-Store。
 
-导入 `stash-ios.yaml` 后，先启用 Stash 并用 Safari 打开 `https://sub.store`，在本机 Sub-Store 中创建名称严格为 `ios` 的订阅，再把私人机场地址保存在这个订阅中。主配置已内置 `SubStore` 远程代理集，每 24 小时读取 `http://sub.store/download/ios?target=Stash`，并通过 `subscribe-url` 读取同一地址的流量/到期响应头；使用与 Stash 协议及字段最匹配的输出。不要把机场地址填到“通用 → 订阅链接”，也不要把它提交到仓库。首次创建后在“远程代理集”中手动刷新一次 `SubStore`，八个地区组就会自动纳入节点；`Proxy` 只列 `Auto`、`DIRECT` 与八个国家组（要挑单个节点进入对应国家组），`Auto` 则对所有订阅节点做自动测速；两者都不包含 `Tailscale`，避免没有 exit node 时把普通公网流量送入 Tailnet。Tailscale 由独立策略组和 Tailnet 规则使用。其他 Clash 系客户端可单独读取 `http://sub.store/download/ios?target=ClashMeta`，两者仍使用同一个 `ios` 订阅数据。
+导入 `stash-ios.yaml` 后，先启用 Stash 并用 Safari 打开 `https://sub.store`，在本机 Sub-Store 中创建名称严格为 `ios` 的订阅，再把私人机场地址保存在这个订阅中。主配置已内置 `SubStore` 远程代理集，每 24 小时读取 `http://sub.store/download/ios?target=Stash`，并通过 `subscribe-url` 读取同一地址的流量/到期响应头；使用与 Stash 协议及字段最匹配的输出。不要把机场地址填到“通用 → 订阅链接”，也不要把它提交到仓库。首次创建后在“远程代理集”中手动刷新一次 `SubStore`，八个地区自动测速组（`url-test`，1800 秒间隔、150ms 容差、懒测速）就会自动纳入节点；`Proxy` 只列 `Auto`、`DIRECT` 与八个国家组，`Auto` 则对所有订阅节点做自动测速；两者都不包含 `Tailscale`，避免没有 exit node 时把普通公网流量送入 Tailnet。Tailscale 由独立策略组和 Tailnet 规则使用。其他 Clash 系客户端可单独读取 `http://sub.store/download/ios?target=ClashMeta`，两者仍使用同一个 `ios` 订阅数据。
 
 如果使用名称同为 `ios` 的组合订阅，添加并启用下面的覆写。它只把 `SubStore.url` 和 `subscribe-url` 同步切换到 `http://sub.store/download/collection/ios?target=Stash`，保留策略组、缓存路径和健康检查。单条订阅与组合订阅的下载接口不同，仅把组合订阅命名为 `ios` 不会自动切换。组合流量信息需要在 Sub-Store 中另行设置合并处理，主配置不能自行合并多个机场的流量/到期信息；详见 [Sub-Store 组合订阅文档](https://sub-store-org.github.io/doc/subscription/collection)。
 
@@ -117,9 +117,9 @@ Windows 版用于 Stelliberty 的 Mihomo 内核，以单个远程 YAML 覆写叠
 
 单 YAML 完整接管节点订阅的 DNS、嗅探、策略组和分流规则，同时继续使用订阅提供的节点。嗅探采用保守模式，不改写目标地址，并跳过局域网、MagicDNS、Tailscale 控制域名及 Tailnet IPv4/IPv6。配置将这些私有网络和 Windows 联网检测置于规则最前；Cats-Team AdRules 每 6 小时更新，MetaCubeX 私有网络及国内外分流 MRS 每天更新。
 
-Windows 版的 Proxy 只列 Auto、DIRECT 与八个地区手动选择组（不展开具体节点），Auto 对所有订阅节点做自动测速；OpenAI、GitHub、Microsoft、Steam、Google、YouTube、Spotify、Telegram 等应用策略组只提供 Auto、DIRECT 和地区组，避免重复展开全部节点。Zed 流量进入 Proxy，避免其 Cloudflare 编辑预测请求被直连网络间歇性重置；Apple（含 iCloud）流量完全直连，不经过任何策略组。Apple/iCloud 域名在 `fake-ip-filter` 中返回真实 IP，客户端（含不走系统代理的后台同步组件）直连真实节点，避免假地址中转。BYOK 模型接口继续使用对应服务或最终代理规则。Google 覆盖搜索、Gmail、Drive、Gemini 等服务；YouTube 使用更具体的独立规则并优先匹配。自动纳入订阅节点的策略组通过统一的 `exclude-filter` 排除流量、到期、客服、公告、频道等信息节点。
+Windows 版的 Proxy 只列 Auto、DIRECT 与八个地区自动测速组（`url-test`，1800 秒间隔、150ms 容差、懒测速，不展开具体节点），Auto 对所有订阅节点做自动测速；OpenAI、GitHub、Microsoft、Steam、Google、YouTube、Spotify、Telegram 等应用策略组只提供 Auto、DIRECT 和地区组，避免重复展开全部节点。Zed 流量进入 Proxy，避免其 Cloudflare 编辑预测请求被直连网络间歇性重置；Apple（含 iCloud）流量完全直连，不经过任何策略组。Apple/iCloud 域名在 `fake-ip-filter` 中返回真实 IP，客户端（含不走系统代理的后台同步组件）直连真实节点，避免假地址中转。BYOK 模型接口继续使用对应服务或最终代理规则。Google 覆盖搜索、Gmail、Drive、Gemini 等服务；YouTube 使用更具体的独立规则并优先匹配。自动纳入订阅节点的策略组通过统一的 `exclude-filter` 排除流量、到期、客服、公告、频道等信息节点。
 
-OneDrive 保留独立规则集，但流量并入 Microsoft 策略。Microsoft、Steam 的中国区下载/CDN 子集优先直连，商店、社区和国际服务进入对应策略组；Apple 全部服务（含 iCloud 同步与 APNs 推送）直连。Windows 版把 Microsoft 身份与 Graph 端点（`login.microsoftonline.com`、`graph.microsoft.com`）显式直连，OneDrive 仍并入 Microsoft 策略；Google 静态/存储端点（`dl.google.com`、`*.gstatic.com`、`storage.googleapis.com` 等）不设直连——实测这些域名在 IPv4 上按 IP 过滤、国内 DoH 又会返回污染地址，而 mihomo 的 DIRECT 不重试，结果卡在 TLS 握手，仍交给 Google 策略组。影视采集站 CDN（lzcdn28/31/32.com 及其 CNAME 域 lzcname.com）使用 GeoDNS 动态边缘节点，直连避免代理出口冷连接拖慢模拟器播放首帧。Windows 配置不加入 TikTok、抖音、拼多多等移动 App 专项规则，也不包含 HTTPS 响应重写。
+OneDrive 保留独立规则集，但流量并入 Microsoft 策略。Microsoft、Steam 的中国区下载/CDN 子集优先直连，商店、社区和国际服务进入对应策略组；Apple 全部服务（含 iCloud 同步与 APNs 推送）直连。Windows 版把 Microsoft 身份与 Graph 端点（`login.microsoftonline.com`、`graph.microsoft.com`）显式直连，OneDrive 仍并入 Microsoft 策略；Google 静态/存储端点（`dl.google.com`、`*.gstatic.com`、`storage.googleapis.com` 等）不设直连——实测这些域名在 IPv4 上按 IP 过滤、国内 DoH 又会返回污染地址，而 mihomo 的 DIRECT 不重试，结果卡在 TLS 握手，仍交给 Google 策略组。影视采集站 CDN（lzcdn28/31/32.com 及其 CNAME 域 alzcname.com）使用 GeoDNS 动态边缘节点，直连避免代理出口冷连接拖慢模拟器播放首帧。Windows 配置不加入 TikTok、抖音、拼多多等移动 App 专项规则，也不包含 HTTPS 响应重写。
 
 Stelliberty 的系统代理绕过属于应用设置，不在远程覆写中。建议保留 `100.*`、`*.ts.net` 和 `*.tailscale.com`。如需开启 TUN，应使用 `mixed` 栈、关闭严格路由，并把 `100.64.0.0/10` 和 `fd7a:115c:a1e0::/48` 加入路由排除；确认 WSL 和 Tailnet 均正常后再继续调整。
 

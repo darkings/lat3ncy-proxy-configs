@@ -778,7 +778,7 @@ class RulePolicyTests(unittest.TestCase):
         )
         self.assertIn(expected, self.compacted)
 
-    def test_source_rule_order_is_preserved(self) -> None:
+    def test_source_rule_order_is_preserved_and_deduplicated(self) -> None:
         source = [
             "DOMAIN,proxy.example.com,Proxy",
             "DOMAIN,direct.example.com,DIRECT",
@@ -792,7 +792,6 @@ class RulePolicyTests(unittest.TestCase):
             "DOMAIN,img.example.com,REJECT",
             "DOMAIN,arr.example.com,REJECT",
             "DOMAIN,code.example.com,REJECT",
-            "DOMAIN,img.example.com,REJECT",
             "DOMAIN-SUFFIX,normal.example.com,Proxy",
         ]
         without_mirrors = [
@@ -810,15 +809,17 @@ class RulePolicyTests(unittest.TestCase):
             self.assertIn(raw, evidence)
         self.assertIn("DOMAIN,img.example.com,REJECT", self.compacted)
 
-    def test_quic_udp_mirror_only_for_still_rejecting_domain_rules(self) -> None:
-        self.assertIn(
-            "AND,((DOMAIN,reject.example.com),(NETWORK,UDP),(DST-PORT,443)),REJECT",
-            self.compacted,
-        )
+    def test_quic_udp_mirror_only_for_non_rejected_mitm_hosts(self) -> None:
+        # Pure DOMAIN/DOMAIN-SUFFIX REJECT rules already reject TCP and UDP in Stash;
+        # QUIC UDP/443 fallback rules must only be emitted for concrete non-rejected MitM hosts.
         mirrors = [rule for rule in self.compacted if "(NETWORK,UDP)" in rule]
-        self.assertEqual(len(mirrors), 4, mirrors)
+        self.assertEqual(
+            mirrors,
+            ["AND,((DOMAIN,api.example.com),(NETWORK,UDP),(DST-PORT,443)),REJECT"],
+            mirrors,
+        )
         enhancement = {item["id"]: item["count"] for item in self.result.enhancements}
-        self.assertEqual(enhancement.get("quic-udp-mirror"), 4)
+        self.assertEqual(enhancement.get("quic-udp-mirror"), 1)
 
     def test_unknown_policy_blocks(self) -> None:
         result = convert("rules_unknown_policy.lpx")
@@ -911,7 +912,8 @@ class IntegrationPatchTests(unittest.TestCase):
                 rules,
                 "a domain that is DIRECT must not get the REJECT UDP/443 mirror",
             )
-        self.assertIn(
+        self.assertIn("DOMAIN,other-httpdns.example.com,REJECT", rules)
+        self.assertNotIn(
             "AND,((DOMAIN,other-httpdns.example.com),(NETWORK,UDP),(DST-PORT,443)),REJECT",
             rules,
         )
@@ -923,6 +925,36 @@ class IntegrationPatchTests(unittest.TestCase):
         # rules_policies but exercised through the plugin-specific frame.
         result = convert("rules_policies.lpx")
         self.assertFalse(any("REJECT-DICT" in rule for rule in result.stash["rules"]))
+
+    def test_extra_rules_kept_when_upstream_has_no_rule_section(self) -> None:
+        lpx = (
+            "#!name=Amap Test\n"
+            "#!desc=No upstream Rule section\n\n"
+            "[MitM]\n"
+            "hostname=m5.amap.com\n"
+        )
+        resolver = ResourceResolver(PUBLIC_BASE, fetch=False, snapshots={})
+        result = convert_lpx(
+            lpx,
+            f"{LPX_BASE_URL}/Amap_remove_ads.lpx",
+            resolver=resolver,
+            public_base=PUBLIC_BASE,
+            mirror_scripts=False,
+        )
+        rules = result.stash.get("rules") or []
+        self.assertIn("DOMAIN-SUFFIX,optimus-ads.amap.com,REJECT", rules)
+        self.assertIn(
+            "AND,((DOMAIN,m5.amap.com),(NETWORK,UDP),(DST-PORT,443)),REJECT",
+            rules,
+        )
+        self.assertEqual(len(rules), len(set(rules)))
+
+    def test_dollar_dot_json_path_prefix_stripped_cleanly(self) -> None:
+        import kelee_semantics as sem
+
+        self.assertEqual(sem._flatten_json_paths(["$.data.shadingWords"]), ["data.shadingWords"])
+        self.assertEqual(sem._flatten_json_paths([".data.foo"]), ["data.foo"])
+        self.assertEqual(sem._flatten_json_paths(["data.bar"]), ["data.bar"])
 
 
 # ---------------------------------------------------------------------------
