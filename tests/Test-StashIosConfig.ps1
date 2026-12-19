@@ -76,9 +76,29 @@ if ($passkeyPosition -lt 0 -or $passkeyPosition -gt $adPosition) {
     throw 'Stash passkey direct rules must precede ad-block rules'
 }
 
-$expectedGroups = @('Proxy', 'Tailscale', 'Spotify', 'Telegram', 'OpenAI', 'GitHub', 'Microsoft', 'Google', 'YouTube', 'TikTok', 'Auto', 'Hong Kong', 'Taiwan', 'Japan', 'Singapore', 'United States', 'United Kingdom', 'Germany', 'Canada')
+$expectedGroups = @('Proxy', 'Tailscale', 'Spotify', 'Telegram', 'OpenAI', 'GitHub', 'Microsoft', 'Google', 'YouTube', 'TikTok', 'Smart', 'Google-Auto', 'Telegram-Auto', 'OpenAI-Auto', 'Auto', 'Hong Kong', 'Taiwan', 'Japan', 'Singapore', 'United States', 'United Kingdom', 'Germany', 'Canada')
 foreach ($group in $expectedGroups) {
     Assert-Match "(?m)^\s+- name: $([regex]::Escape($group))\s*$" "Stash missing proxy group: $group"
+}
+$smartBlock = [regex]::Match($config, '(?ms)^\s{2}- name: Smart\s*\r?\n.*?(?=^\s{2}- name:|^rule-providers:)').Value
+if ($smartBlock -notmatch '(?m)^\s{4}type:\s*smart\s*$') { throw 'Stash Smart group must use native type: smart' }
+if ($smartBlock -notmatch '(?ms)^\s{4}use:\s*\r?\n\s{6}- SubStore\s*$') { throw 'Stash Smart group must reference SubStore' }
+if ($smartBlock -notmatch '(?m)^\s{4}exclude-filter:.*Tailscale\(\?:-Node\)\?') { throw 'Stash Smart group must exclude Tailscale via exclude-filter' }
+
+$apiAutoSpecs = @{
+    'Google-Auto' = @{ Url = 'https://www.google.com/generate_204'; Status = '204'; Parent = 'Google' }
+    'Telegram-Auto' = @{ Url = 'https://api.telegram.org/robots.txt'; Status = '200'; Parent = 'Telegram' }
+    'OpenAI-Auto' = @{ Url = 'https://api.openai.com/v1/models'; Status = '401'; Parent = 'OpenAI' }
+}
+foreach ($apiGroup in $apiAutoSpecs.Keys) {
+    $spec = $apiAutoSpecs[$apiGroup]
+    $block = [regex]::Match($config, "(?ms)^\s{2}- name: $([regex]::Escape($apiGroup))\s*\r?\n.*?(?=^\s{2}- name:|^rule-providers:)").Value
+    if ($block -notmatch '(?m)^\s{4}type:\s*url-test\s*$') { throw "Stash $apiGroup must be type: url-test" }
+    if ($block -notmatch "(?m)^\s{4}url:\s*$([regex]::Escape($spec.Url))\s*$") { throw "Stash $apiGroup must probe $($spec.Url)" }
+    if ($block -notmatch "(?m)^\s{4}expected-status:\s*$($spec.Status)\s*$") { throw "Stash $apiGroup must expect HTTP $($spec.Status)" }
+    if ($block -notmatch '(?m)^\s{4}exclude-filter:.*Tailscale\(\?:-Node\)\?') { throw "Stash $apiGroup must exclude Tailscale via exclude-filter" }
+    $parentBlock = [regex]::Match($config, "(?ms)^\s{2}- name: $([regex]::Escape($spec.Parent))\s*\r?\n.*?(?=^\s{2}- name:|^rule-providers:)").Value
+    if ($parentBlock -notmatch "proxies:\s*\[$([regex]::Escape($apiGroup)), Smart,") { throw "Stash $($spec.Parent) must default to $apiGroup then Smart" }
 }
 foreach ($group in @('Hong Kong', 'Taiwan', 'Japan', 'Singapore', 'United States', 'United Kingdom', 'Germany', 'Canada')) {
     $block = [regex]::Match($config, "(?ms)^\s{2}- name: $([regex]::Escape($group))\s*\r?\n.*?(?=^\s{2}- name:|^rule-providers:)").Value
@@ -92,7 +112,7 @@ foreach ($group in @('Hong Kong', 'Taiwan', 'Japan', 'Singapore', 'United States
 # expands individual subscription nodes (nodes live inside country groups).
 $proxyBlock = [regex]::Match($config, '(?ms)^\s{2}- name: Proxy\s*\r?\n.*?(?=^\s{2}- name:)').Value
 if ($proxyBlock -match '(?m)^\s{4}use:') { throw 'Stash Proxy must not expand individual nodes from SubStore' }
-foreach ($choice in @('Auto', 'DIRECT', 'Hong Kong', 'Taiwan', 'Japan', 'Singapore', 'United States', 'United Kingdom', 'Germany', 'Canada')) {
+foreach ($choice in @('Smart', 'Auto', 'DIRECT', 'Hong Kong', 'Taiwan', 'Japan', 'Singapore', 'United States', 'United Kingdom', 'Germany', 'Canada')) {
     if ($proxyBlock -notmatch "(?m)^\s{6}- $([regex]::Escape($choice))\s*$") { throw "Stash Proxy must offer: $choice" }
 }
 # Auto latency-tests every subscription node; Proxy stays group-only.

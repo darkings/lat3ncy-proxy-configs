@@ -44,14 +44,15 @@ class CountryGroupsTests(unittest.TestCase):
         self.assertEqual(result["dns"], TEMPLATE["dns"])
         self.assertEqual(result["proxy-providers"], TEMPLATE["proxy-providers"])
         self.assertEqual(result["proxies"], TEMPLATE["proxies"])
-        self.assertEqual(TEMPLATE["proxy-groups"][0]["proxies"][2], "Hong Kong")
+        self.assertEqual(TEMPLATE["proxy-groups"][0]["proxies"][0], "Smart")
+        self.assertEqual(TEMPLATE["proxy-groups"][0]["proxies"][3], "Hong Kong")
 
     def test_empty_country_list_does_not_create_direct_groups(self):
         result, count = generator.build_profile(TEMPLATE, ["Unmarked node"])
         self.assertEqual(count, 1)
         self.assertEqual({g["name"] for g in result["proxy-groups"]} & set(generator.OLD_REGIONS), set())
         self.assertEqual(next(g for g in result["proxy-groups"] if g["name"] == "Proxy")["proxies"],
-                         ["Auto", "DIRECT"])
+                         ["Smart", "Auto", "DIRECT"])
 
     def test_regex_filters_match_only_exact_node_and_ignore_status_nodes(self):
         result, count = generator.build_profile(

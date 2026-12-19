@@ -178,9 +178,14 @@ jobs:
           proxy = next(g for g in stash['proxy-groups'] if g['name'] == 'Proxy')
           assert 'use' not in proxy, 'Proxy must stay group-only at the top level'
           assert proxy['proxies'] == [
-              'Auto', 'DIRECT', 'Hong Kong', 'Taiwan', 'Japan', 'Singapore',
+              'Smart', 'Auto', 'DIRECT', 'Hong Kong', 'Taiwan', 'Japan', 'Singapore',
               'United States', 'United Kingdom', 'Germany', 'Canada',
           ]
+          smart = next(g for g in stash['proxy-groups'] if g['name'] == 'Smart')
+          assert smart['type'] == 'smart' and smart['use'] == ['SubStore']
+          for api_name in ('Google-Auto', 'Telegram-Auto', 'OpenAI-Auto'):
+              ag = next(g for g in stash['proxy-groups'] if g['name'] == api_name)
+              assert ag['type'] == 'url-test' and ag['use'] == ['SubStore']
           auto = next(g for g in stash['proxy-groups'] if g['name'] == 'Auto')
           assert auto['use'] == ['SubStore'], 'Auto must latency-test every subscription node'
           assert 'proxies' not in auto, 'Auto must not be rewritten into a country-group list'

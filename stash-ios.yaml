@@ -1,5 +1,5 @@
 # Stash iOS configuration
-# Requires Stash iOS 5.1+ (native Tailscale, exclude-filter, and url-test regional groups).
+# Requires Stash iOS 5.1+ (native Tailscale, smart proxy group, exclude-filter, and url-test regional groups).
 # Add private proxy providers locally; do not publish subscription URLs or auth keys.
 
 mode: rule
@@ -86,6 +86,7 @@ proxy-groups:
   - name: Proxy
     type: select
     proxies:
+      - Smart
       - Auto
       - DIRECT
       - Hong Kong
@@ -96,8 +97,8 @@ proxy-groups:
       - United Kingdom
       - Germany
       - Canada
-    # 不在此展开 SubStore 的具体节点：顶层只暴露自动/直连/国家组。
-    # 需要逐个挑节点时进入对应国家组选择即可，节点不会消失。
+    # 不在此展开 SubStore 的具体节点：顶层默认走 Stash 5.1 原生 Smart 组，
+    # 也可切换传统 Auto/直连/地区自动测速组；需要逐个挑节点时进入对应地区组即可。
     icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/Global.png
 
   - name: Tailscale
@@ -108,43 +109,90 @@ proxy-groups:
 
   - name: Spotify
     type: select
-    proxies: [Auto, DIRECT, Hong Kong, Taiwan, Japan, Singapore, United States, United Kingdom, Germany, Canada]
+    proxies: [Smart, Auto, DIRECT, Hong Kong, Taiwan, Japan, Singapore, United States, United Kingdom, Germany, Canada]
     icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/Spotify.png
 
   - name: Telegram
     type: select
-    proxies: [Auto, DIRECT, Hong Kong, Taiwan, Japan, Singapore, United States, United Kingdom, Germany, Canada]
+    proxies: [Telegram-Auto, Smart, Auto, DIRECT, Hong Kong, Taiwan, Japan, Singapore, United States, United Kingdom, Germany, Canada]
     icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/Telegram.png
 
   - name: OpenAI
     type: select
-    proxies: [Auto, DIRECT, Hong Kong, Taiwan, Japan, Singapore, United States, United Kingdom, Germany, Canada]
+    proxies: [OpenAI-Auto, Smart, Auto, DIRECT, Hong Kong, Taiwan, Japan, Singapore, United States, United Kingdom, Germany, Canada]
     icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/OpenAI.png
 
   - name: GitHub
     type: select
-    proxies: [Auto, DIRECT, Hong Kong, Taiwan, Japan, Singapore, United States, United Kingdom, Germany, Canada]
+    proxies: [Smart, Auto, DIRECT, Hong Kong, Taiwan, Japan, Singapore, United States, United Kingdom, Germany, Canada]
     icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/github.png
 
   - name: Microsoft
     type: select
-    proxies: [Auto, DIRECT, Hong Kong, Taiwan, Japan, Singapore, United States, United Kingdom, Germany, Canada]
+    proxies: [Smart, Auto, DIRECT, Hong Kong, Taiwan, Japan, Singapore, United States, United Kingdom, Germany, Canada]
     icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/Microsoft.png
 
   - name: Google
     type: select
-    proxies: [Auto, DIRECT, Hong Kong, Taiwan, Japan, Singapore, United States, United Kingdom, Germany, Canada]
+    proxies: [Google-Auto, Smart, Auto, DIRECT, Hong Kong, Taiwan, Japan, Singapore, United States, United Kingdom, Germany, Canada]
     icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/Google.png
 
   - name: YouTube
     type: select
-    proxies: [Auto, DIRECT, Hong Kong, Taiwan, Japan, Singapore, United States, United Kingdom, Germany, Canada]
+    proxies: [Smart, Auto, DIRECT, Hong Kong, Taiwan, Japan, Singapore, United States, United Kingdom, Germany, Canada]
     icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/YouTube.png
 
   - name: TikTok
     type: select
-    proxies: [Auto, DIRECT, Hong Kong, Taiwan, Japan, Singapore, United States, United Kingdom, Germany, Canada]
+    proxies: [Smart, Auto, DIRECT, Hong Kong, Taiwan, Japan, Singapore, United States, United Kingdom, Germany, Canada]
     icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/TikTok.png
+
+  - name: Smart
+    # Stash 5.1 原生 smart 组：按真实站点连接延迟和失败率动态选节点，不需要定时全量测速。
+    type: smart
+    use:
+      - SubStore
+    exclude-filter: '(?i)(?:^Tailscale(?:-Node)?$|群|邀请|返利|官网|客服|订阅|剩余|流量|套餐|到期|过期|有效期|已用|重置|机场|通知|频道|教程|更新|作者|\b(?:USE|USED|TOTAL|EXPIRE|EXPIRED|TRAFFIC|REMAINING|RESET|BANDWIDTH)\d*\b|\d{4}-\d{2}-\d{2}|\b\d+(?:\.\d+)?\s*[MGTP]B\b)'
+    icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/Urltest.png
+
+  - name: Google-Auto
+    # 专属 Google API/连通性测速组：可在 Stash 界面手动点测速查看各节点延迟。
+    type: url-test
+    use:
+      - SubStore
+    exclude-filter: '(?i)(?:^Tailscale(?:-Node)?$|群|邀请|返利|官网|客服|订阅|剩余|流量|套餐|到期|过期|有效期|已用|重置|机场|通知|频道|教程|更新|作者|\b(?:USE|USED|TOTAL|EXPIRE|EXPIRED|TRAFFIC|REMAINING|RESET|BANDWIDTH)\d*\b|\d{4}-\d{2}-\d{2}|\b\d+(?:\.\d+)?\s*[MGTP]B\b)'
+    url: https://www.google.com/generate_204
+    expected-status: 204
+    interval: 1800
+    tolerance: 150
+    lazy: true
+    icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/Google.png
+
+  - name: Telegram-Auto
+    # 专属 Telegram API 测速组：直接探测 robots.txt（200，无 302 重定向）。
+    type: url-test
+    use:
+      - SubStore
+    exclude-filter: '(?i)(?:^Tailscale(?:-Node)?$|群|邀请|返利|官网|客服|订阅|剩余|流量|套餐|到期|过期|有效期|已用|重置|机场|通知|频道|教程|更新|作者|\b(?:USE|USED|TOTAL|EXPIRE|EXPIRED|TRAFFIC|REMAINING|RESET|BANDWIDTH)\d*\b|\d{4}-\d{2}-\d{2}|\b\d+(?:\.\d+)?\s*[MGTP]B\b)'
+    url: https://api.telegram.org/robots.txt
+    expected-status: 200
+    interval: 1800
+    tolerance: 150
+    lazy: true
+    icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/Telegram.png
+
+  - name: OpenAI-Auto
+    # 专属 OpenAI API 测速组：支持地区返回 401，受限地区返回 403，自动过滤不可用节点。
+    type: url-test
+    use:
+      - SubStore
+    exclude-filter: '(?i)(?:^Tailscale(?:-Node)?$|群|邀请|返利|官网|客服|订阅|剩余|流量|套餐|到期|过期|有效期|已用|重置|机场|通知|频道|教程|更新|作者|\b(?:USE|USED|TOTAL|EXPIRE|EXPIRED|TRAFFIC|REMAINING|RESET|BANDWIDTH)\d*\b|\d{4}-\d{2}-\d{2}|\b\d+(?:\.\d+)?\s*[MGTP]B\b)'
+    url: https://api.openai.com/v1/models
+    expected-status: 401
+    interval: 1800
+    tolerance: 150
+    lazy: true
+    icon: https://raw.githubusercontent.com/Orz-3/mini/master/Color/OpenAI.png
 
   - name: Hong Kong
     type: url-test
